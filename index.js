@@ -5,7 +5,7 @@
   if (window.__littleFishReaderLoaded) return;
   window.__littleFishReaderLoaded = true;
   const $ = (selector, root = document) => root.querySelector(selector);
-  const state = { root: null, raw: '', pages: [], spread: 0, font: 20, timer: 0, resize: null, observer: null, softCurl: true, curvedPaper: true, curl: null, swiped: 0, tools: false, sourceMessage: null, richSource: null, richCardMap: new Map(), turning: false, flipLayer: null, flipTimer: null, streamTimer: null, streamBusy: false, streamText: '', streamFrozen: [], streamSourceText: '', streamLastCheck: 0, align: true, showPenguin: false, showPhone: false, excludedTags: ['thinking','think','visible-analysis','status_panel','status_collect','status_sex','Jiang_StatusBar','Shan_StatusBar','baisui_status','details'] };
+  const state = { root: null, raw: '', pages: [], spread: 0, font: 20, timer: 0, resize: null, observer: null, softCurl: true, curvedPaper: false, curl: null, swiped: 0, tools: false, sourceMessage: null, richSource: null, richCardMap: new Map(), turning: false, flipLayer: null, flipTimer: null, streamTimer: null, streamBusy: false, streamText: '', streamFrozen: [], streamSourceText: '', streamLastCheck: 0, align: true, showPenguin: false, showPhone: false, excludedTags: ['thinking','think','visible-analysis','status_panel','status_collect','status_sex','Jiang_StatusBar','Shan_StatusBar','baisui_status','details'] };
   const cssFont = () => state.root?.style.setProperty('--lfr-font', state.font + 'px');
   // Read the *rendered* message, respecting the original page's visibility rules.
   // This is intentionally text-first: rich HTML pagination remains a later milestone.
@@ -20,7 +20,7 @@
   try {
     const saved = JSON.parse(localStorage.getItem(settingKey) || '{}');
     if (Array.isArray(saved.excludedTags)) state.excludedTags = saved.excludedTags.filter(x => typeof x === 'string' && /^[\w-]+$/.test(x)).slice(0, 80);
-    if (typeof saved.curvedPaper === 'boolean') state.curvedPaper = saved.curvedPaper;
+    if (typeof saved.curvedPaperV2 === 'boolean') state.curvedPaper = saved.curvedPaperV2;
     if (typeof saved.softCurl === 'boolean') state.softCurl = saved.softCurl;
     if (typeof saved.align === 'boolean') state.align = saved.align;
     if (typeof saved.showPenguin === 'boolean') state.showPenguin = saved.showPenguin;
@@ -29,7 +29,7 @@
     else if (typeof saved.showPenguin === 'boolean') state.showPhone = saved.showPenguin;
   } catch (_) {}
   function saveSettings() {
-    try { localStorage.setItem(settingKey, JSON.stringify({ softCurl: state.softCurl, curvedPaper: state.curvedPaper, excludedTags: state.excludedTags, align: state.align, showPenguin: state.showPenguin, showPhone: state.showPhone })); } catch (_) {}
+    try { localStorage.setItem(settingKey, JSON.stringify({ softCurl: state.softCurl, curvedPaperV2: state.curvedPaper, excludedTags: state.excludedTags, align: state.align, showPenguin: state.showPenguin, showPhone: state.showPhone })); } catch (_) {}
   }
   function alignBook() {
     if (!state.root) return;
@@ -798,7 +798,7 @@
   }
   function buildOverlay() {
     const root = document.createElement('div'); root.id = 'lfr-root';
-    root.innerHTML = `<div class="lfr-backdrop"></div><section class="lfr-book" role="dialog" aria-modal="true" aria-label="小鱼阅读器"><div class="lfr-tools"><span class="lfr-title">小鱼阅读器 · v0.4.5</span><button data-action="smaller" title="缩小字号">A−</button><button data-action="larger" title="放大字号">A+</button><button data-action="close" title="退出阅读模式">退出 ✕</button><button data-action="settings" title="阅读设置">⚙</button></div><div class="lfr-settings" hidden><label><input type="checkbox" class="lfr-align-toggle" checked> 对齐酒馆聊天区域</label><label><input type="checkbox" class="lfr-curl-toggle"> 跟手卷页</label><label><input type="checkbox" class="lfr-paper-toggle"> 曲面卷页（实验）</label><label><input type="checkbox" class="lfr-penguin-toggle"> 显示弹幕</label><label><input type="checkbox" class="lfr-phone-toggle"> 显示手机聊天美化（短信、贴图、红包等）</label><button type="button" class="lfr-debug-toggle" data-action="toggle-debug" aria-pressed="false">Debug：关闭</button><label for="lfr-tags">清洗标签（每行一个标签名，不带尖括号）</label><textarea id="lfr-tags" spellcheck="false"></textarea><div class="lfr-settings-actions"><button data-action="save-settings">保存并重新排版</button><button data-action="cancel-settings">取消</button></div></div><div class="lfr-pages"><article class="lfr-page" data-page="left"></article><article class="lfr-page" data-page="right"></article><span class="lfr-num lfr-num-left"></span><span class="lfr-num lfr-num-right"></span><div class="lfr-notice" aria-live="polite"></div></div></section>`;
+    root.innerHTML = `<div class="lfr-backdrop"></div><section class="lfr-book" role="dialog" aria-modal="true" aria-label="小鱼阅读器"><div class="lfr-tools"><span class="lfr-title">小鱼阅读器 · v0.4.6</span><button data-action="smaller" title="缩小字号">A−</button><button data-action="larger" title="放大字号">A+</button><button data-action="close" title="退出阅读模式">退出 ✕</button><button data-action="settings" title="阅读设置">⚙</button></div><div class="lfr-settings" hidden><label><input type="checkbox" class="lfr-align-toggle" checked> 对齐酒馆聊天区域</label><label><input type="checkbox" class="lfr-curl-toggle"> 跟手卷页</label><label><input type="checkbox" class="lfr-paper-toggle"> 曲面卷页（实验）</label><label><input type="checkbox" class="lfr-penguin-toggle"> 显示弹幕</label><label><input type="checkbox" class="lfr-phone-toggle"> 显示手机聊天美化（短信、贴图、红包等）</label><button type="button" class="lfr-debug-toggle" data-action="toggle-debug" aria-pressed="false">Debug：关闭</button><label for="lfr-tags">清洗标签（每行一个标签名，不带尖括号）</label><textarea id="lfr-tags" spellcheck="false"></textarea><div class="lfr-settings-actions"><button data-action="save-settings">保存并重新排版</button><button data-action="cancel-settings">取消</button></div></div><div class="lfr-pages"><article class="lfr-page" data-page="left"></article><article class="lfr-page" data-page="right"></article><span class="lfr-num lfr-num-left"></span><span class="lfr-num lfr-num-right"></span><div class="lfr-notice" aria-live="polite"></div></div></section>`;
     document.body.append(root);
     state.root = root;
     cssFont();
@@ -863,8 +863,8 @@
         state.curvedPaper=nextPaper;
         if(paperOnly){
           saveSettings();panel.hidden=true;
-          if(state.curvedPaper)warmPaper();
-          else{clearTimeout(warmTimer);curlGPU?.clear();}
+          if(!state.curvedPaper)curlGPU?.clear();
+          warmPaper();
           return;
         }
         state.softCurl = $('.lfr-curl-toggle', panel).checked;
@@ -968,7 +968,7 @@
     if(state.streamTimer){clearInterval(state.streamTimer);state.streamTimer=null;}
   }
   function schedule() {
-    clearTimeout(warmTimer);curlGPU?.clear();
+    clearTimeout(warmTimer);readySheets.clear();curlGPU?.clear();
     clearFlip();
     if(state.timer) cancelAnimationFrame(state.timer);
     state.timer=requestAnimationFrame(()=>{state.timer=0;try{paginate();}catch(err){console.error('[Little Fish Reader]',err);if(state.root)$('.lfr-notice',state.root).textContent='排版失败：'+err.message;}});
@@ -980,11 +980,13 @@
   // Text-only pages can be baked once, then sampled on a cylindrical bend.
   // Keep rich cards and unsupported typography on their original DOM path.
   let curlGPU, warmTimer;
+  const readySheets=new Map();
   function warmPaper(){
+    readySheets.clear();
     clearTimeout(warmTimer);
-    if(!state.softCurl||!state.curvedPaper||curlGPU===null||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    if(!state.softCurl||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
     const warm=d=>{
-      if(state.turning||state.timer||state.root.hidden||curlGPU===null)return;
+      if(state.turning||state.timer||state.root.hidden)return;
       const pages=$('.lfr-pages',state.root);
       if(getComputedStyle($('[data-page="right"]',pages)).display==='none')return;
       const r=pages.getBoundingClientRect();
@@ -1027,7 +1029,7 @@
         // Invert the projected arc to find the original printed coordinate.
         float z=dot(pos,n)-fold.z-.57079633*r;
         float u=clamp(z/r,0.,1.);
-        float arc=z>=r?z+.57079633*r:r*asin(u);
+        float arc=z>=r?z+.57079633*r:mix(z+.57079633*r,r*asin(u),.24);
         float bias=.57079633*r;
         vec2 src=(page-n*(z+bias+arc))/size;
         if(z>=0. && inside(src)){
@@ -1096,7 +1098,7 @@
     }
     function prepare(g,pages,indices){
       const {w,h,d}=g;
-      const scale=Math.min(devicePixelRatio||1,2,Math.sqrt(2150000/(2*w*h)));
+      const scale=Math.min(devicePixelRatio||1,1.6,Math.sqrt(1500000/(2*w*h)));
       const width=Math.round(2*w*scale),height=Math.round(h*scale);
       if(canvas.width!==width||canvas.height!==height){
         clear();canvas.width=width;canvas.height=height;gl.viewport(0,0,width,height);
@@ -1145,6 +1147,11 @@
   }
   // Each window clips one side of the crease in its own coordinates.
   // The page inside counter-rotates, so only transforms change during a drag.
+  function activateCurl(g,layer,stationary,front,back){
+    state.flipLayer=layer;state.turning=true;state.curl=g;
+    state.root.classList.add('lfr-flipping',g.d>0?'lfr-flip-forward-active':'lfr-flip-backward-active');
+    startCurl(g,layer,stationary,front,back);
+  }
   function startCurl(g,layer,stationary,front,back) {
     layer.classList.add('lfr-curl');
     front.classList.remove('lfr-flip-face','lfr-flip-front');
@@ -1181,6 +1188,17 @@
     const {w,h}=g;
     g.drawP=g.p;
     g.drawTilt=g.slant;
+    if(!g.gpu){
+      // Establish a flat starting pose once, even if the first event already
+      // spans a long distance. Subsequent input only writes transform targets.
+      drawCurl(g,0,g.slant);
+      void layer.offsetWidth;
+      g.parts=[...g.windows,g.front,g.stationary,g.back,g.shadow,g.sheen];
+      g.sampleAt=performance.now();
+      layer.classList.add('lfr-tracking');
+      drawCurl(g,g.p,g.slant);
+      return;
+    }
     g.lastPaint=performance.now();
     drawCurl(g,g.p,g.slant);
     g.follow=now=>{
@@ -1201,10 +1219,6 @@
     };
   }
 
-  function matrix(el,a,b,c,d,x,y){
-    el.style.transform='matrix('+a+','+b+','+c+','+d+','+x+','+y+')';
-  }
-
   function drawCurl(g,p,slant) {
     const {w,h,d,front,back,stationary,windows,shadow,sheen,span}=g;
     const lift=Math.sin(Math.PI*p);
@@ -1221,23 +1235,27 @@
     const center=w*p-reach+room*Math.tanh(reach*(1-(1-p)**6)/Math.max(1,room));
     const k=nx*(outer-d*center)+ny*h/2;
     if(g.gpu){
-      g.gpu.draw(nx,ny,k,Math.min(48,.103*w)*lift);
+      g.gpu.draw(nx,ny,k,Math.min(23,.052*w)*lift);
       return;
     }
-    // n is the inward normal, t=(-ny,nx) runs along the crease.
-    const q=-ny*(offset+w/2)+nx*h/2-span;
-    const x=nx*k-ny*q,y=ny*k+nx*q;
-    matrix(windows[0],-nx,-ny,-ny,nx,x,y);
-    matrix(windows[1],nx,ny,-ny,nx,x,y);
-    const u=nx*offset-k,v=-ny*offset-q;
-    matrix(stationary,-nx,-ny,-ny,nx,-u,v);
-    matrix(front,nx,-ny,ny,nx,u,v);
-    // Reflect the verso across the moving fold, including its print direction.
-    const c=k-nx*base,b=-ny*base-q;
-    matrix(back,nx,ny,-ny,nx,c,b);
-    const scale=.1+.9*lift;
-    matrix(shadow,-nx*scale,-ny*scale,-ny,nx,x-offset,y);
-    matrix(sheen,nx*scale,-ny*scale,ny,nx,-nx*c-ny*b,ny*c-nx*b);
+    // Use identical transform lists throughout the gesture. Parent and child
+    // translations / rotations cancel at every interpolated pose. Explicit
+    // angles avoid a 360-degree wrap as the crease crosses vertical.
+    const ax=outer-d*center,ay=h/2;
+    const angle=(d>0?Math.PI:0)-d*Math.atan(tilt);
+    const T=(x,y)=>'translate3d('+x+'px,'+y+'px,0) ';
+    const R=a=>'rotate('+a+'rad) ';
+    const mirror='scaleX(-1) ';
+    const axis=T(ax,ay)+R(angle)+T(0,-span);
+    windows[0].style.transform=axis+mirror;
+    windows[1].style.transform=axis;
+    const flat=T(0,span)+R(-angle)+T(offset-ax,-ay);
+    stationary.style.transform=mirror+flat;
+    front.style.transform=flat;
+    back.style.transform=T(0,span)+mirror+R(-angle)+T(base-ax,-ay)+mirror;
+    const light=R(angle)+T(0,-span)+'scaleX('+(.08+.74*lift)+')';
+    shadow.style.transform=T(ax-offset,ay)+light+mirror;
+    sheen.style.transform=mirror+T(ax-base,ay)+light+mirror;
   }
 
   function tapSpread(pages,clientX) {
@@ -1321,7 +1339,23 @@
         if(!g.layer)g.blocked=true;
         return; // startCurl already drew the initial frame.
       }
-      if(!g.frame)g.frame=requestAnimationFrame(g.follow);
+      if(!g.gpu){
+        // Match the handoff to the actual sample cadence. Use a short
+        // transition on dense input and bridge longer delivery gaps.
+        const now=performance.now(),delta=now-g.sampleAt;
+        g.sampleAt=now;
+        if(delta>=5 && e.type==='pointermove'){
+          const gap=Math.min(120,delta);
+          g.period=g.period===undefined?gap:Math.max(gap,.72*g.period+.28*gap);
+          const duration=Math.round(Math.min(144,Math.max(36,1.14*g.period+9))/4)*4;
+          if(g.duration!==duration){
+            g.duration=duration;
+            for(const el of g.parts)el.style.transitionDuration=duration+'ms';
+          }
+        }
+        g.drawP=g.p;g.drawTilt=g.slant;
+        drawCurl(g,g.p,g.slant);
+      }else if(!g.frame)g.frame=requestAnimationFrame(g.follow);
     }
     pages.addEventListener('pointermove',move);
     pages.addEventListener('pointerup',e=>{
@@ -1355,6 +1389,18 @@
       };
       const from=g.drawP, target=done?1:0, angle=g.drawTilt, start=performance.now();
       const duration=125+145*Math.abs(target-from)+35*Math.abs(angle);
+      if(!g.gpu){
+        const finish=state.finishFlip;
+        for(const el of g.parts)el.style.transitionDuration=duration+'ms';
+        g.layer.classList.add('lfr-settling');
+        const axis=g.windows[1];
+        axis.addEventListener('transitionend',event=>{
+          if(event.target===axis&&event.propertyName==='transform')finish();
+        });
+        drawCurl(g,target,0);
+        state.flipTimer=setTimeout(finish,duration+60);
+        return;
+      }
       const settle=now=>{
         if(state.curl!==g)return;
         const t=clamp((now-start)/duration), f=t*(1+t-t*t);
@@ -1399,6 +1445,14 @@
       if(gesture?.preload)return;
       state.spread=next;render();return;
     }
+    const ready=readySheets.get(direction);
+    if(gesture&&!gesture.preload&&ready?.spread===oldSpread){
+      readySheets.delete(direction);
+      const {layer,stationary,front,back}=ready;
+      pages.append(layer);
+      activateCurl(gesture,layer,stationary,front,back);
+      return;
+    }
     // Prepare the destination offscreen without replacing the live text twice.
     const newLeft=left.cloneNode(false),newRight=right.cloneNode(false);
     fillSpread(newLeft,newRight,next);
@@ -1424,8 +1478,14 @@
     addNumber(stationary,numberFor(next,direction>0?'right':'left'));
     addNumber(front,numberFor(oldSpread,direction>0?'right':'left'));
     addNumber(back,numberFor(next,direction>0?'left':'right'));
-    sheet.append(front,back);layer.append(stationary,sheet);pages.append(layer);
+    sheet.append(front,back);layer.append(stationary,sheet);
+    if(!gesture?.preload||state.curvedPaper)pages.append(layer);
     if(gesture?.preload){
+      if(!state.curvedPaper||curlGPU===null){
+        layer.remove();
+        readySheets.set(direction,{spread:oldSpread,layer,stationary,front,back});
+        return;
+      }
       try{
         front.className='lfr-page'+(front.classList.contains('lfr-rich-page')?' lfr-rich-page':'');
         back.className='lfr-page'+(back.classList.contains('lfr-rich-page')?' lfr-rich-page':'');
@@ -1438,12 +1498,8 @@
     stationary.setAttribute('data-debug-layer','静止副本');
     front.setAttribute('data-debug-layer','旋转正面');
     back.setAttribute('data-debug-layer','旋转背面');
+    if(gesture)return activateCurl(gesture,layer,stationary,front,back);
     state.flipLayer=layer;state.turning=true;state.root.classList.add('lfr-flipping',direction>0?'lfr-flip-forward-active':'lfr-flip-backward-active');
-    if(gesture){
-      state.curl=gesture;
-      startCurl(gesture,layer,stationary,front,back);
-      return;
-    }
     void sheet.offsetWidth;
     const finish=()=>{
       if(state.flipLayer!==layer)return;
@@ -1484,7 +1540,7 @@
     $('.lfr-settings', state.root).hidden = true;
     alignBook(); schedule();startStream();
   }
-  function closeReader() {clearTimeout(warmTimer);curlGPU?.clear();stopStream();clearFlip();restoreSourceMessage();if(state.root){state.root.hidden=true;state.root.classList.remove('lfr-show-tools');}state.sourceMessage=null;state.richSource=null;}
+  function closeReader() {clearTimeout(warmTimer);readySheets.clear();curlGPU?.clear();stopStream();clearFlip();restoreSourceMessage();if(state.root){state.root.hidden=true;state.root.classList.remove('lfr-show-tools');}state.sourceMessage=null;state.richSource=null;}
   window.addEventListener('resize', () => { if (state.root && !state.root.hidden) { state.streamFrozen=[];state.streamSourceText='';alignBook(); schedule(); } });
   document.addEventListener('keydown',e=>{
     if(!state.root||state.root.hidden)return;
