@@ -797,7 +797,7 @@
   }
   function buildOverlay() {
     const root = document.createElement('div'); root.id = 'lfr-root';
-    root.innerHTML = `<div class="lfr-backdrop"></div><section class="lfr-book" role="dialog" aria-modal="true" aria-label="小鱼阅读器"><div class="lfr-tools"><span class="lfr-title">小鱼阅读器 · v0.4.3</span><button data-action="smaller" title="缩小字号">A−</button><button data-action="larger" title="放大字号">A+</button><button data-action="close" title="退出阅读模式">退出 ✕</button><button data-action="settings" title="阅读设置">⚙</button></div><div class="lfr-settings" hidden><label><input type="checkbox" class="lfr-align-toggle" checked> 对齐酒馆聊天区域</label><label><input type="checkbox" class="lfr-curl-toggle"> 跟手卷页</label><label><input type="checkbox" class="lfr-penguin-toggle"> 显示弹幕</label><label><input type="checkbox" class="lfr-phone-toggle"> 显示手机聊天美化（短信、贴图、红包等）</label><button type="button" class="lfr-debug-toggle" data-action="toggle-debug" aria-pressed="false">Debug：关闭</button><label for="lfr-tags">清洗标签（每行一个标签名，不带尖括号）</label><textarea id="lfr-tags" spellcheck="false"></textarea><div class="lfr-settings-actions"><button data-action="save-settings">保存并重新排版</button><button data-action="cancel-settings">取消</button></div></div><div class="lfr-pages"><article class="lfr-page" data-page="left"></article><article class="lfr-page" data-page="right"></article><span class="lfr-num lfr-num-left"></span><span class="lfr-num lfr-num-right"></span><div class="lfr-notice" aria-live="polite"></div></div></section>`;
+    root.innerHTML = `<div class="lfr-backdrop"></div><section class="lfr-book" role="dialog" aria-modal="true" aria-label="小鱼阅读器"><div class="lfr-tools"><span class="lfr-title">小鱼阅读器 · v0.4.4</span><button data-action="smaller" title="缩小字号">A−</button><button data-action="larger" title="放大字号">A+</button><button data-action="close" title="退出阅读模式">退出 ✕</button><button data-action="settings" title="阅读设置">⚙</button></div><div class="lfr-settings" hidden><label><input type="checkbox" class="lfr-align-toggle" checked> 对齐酒馆聊天区域</label><label><input type="checkbox" class="lfr-curl-toggle"> 跟手卷页</label><label><input type="checkbox" class="lfr-penguin-toggle"> 显示弹幕</label><label><input type="checkbox" class="lfr-phone-toggle"> 显示手机聊天美化（短信、贴图、红包等）</label><button type="button" class="lfr-debug-toggle" data-action="toggle-debug" aria-pressed="false">Debug：关闭</button><label for="lfr-tags">清洗标签（每行一个标签名，不带尖括号）</label><textarea id="lfr-tags" spellcheck="false"></textarea><div class="lfr-settings-actions"><button data-action="save-settings">保存并重新排版</button><button data-action="cancel-settings">取消</button></div></div><div class="lfr-pages"><article class="lfr-page" data-page="left"></article><article class="lfr-page" data-page="right"></article><span class="lfr-num lfr-num-left"></span><span class="lfr-num lfr-num-right"></span><div class="lfr-notice" aria-live="polite"></div></div></section>`;
     document.body.append(root);
     state.root = root;
     cssFont();
@@ -956,6 +956,8 @@
   // Forward: old right page rotates right-to-left, with next left on its back.
   // Backward: old left page rotates left-to-right, with previous right on its back.
   // Curl surfaces are built once from the same snapshots as the click animation.
+  // Each window clips one side of the crease in its own coordinates.
+  // The page inside counter-rotates, so only transforms change during a drag.
   function startCurl(g,layer,stationary,front,back) {
     layer.classList.add('lfr-curl');
     front.classList.remove('lfr-flip-face','lfr-flip-front');
@@ -963,7 +965,17 @@
     front.classList.add('lfr-curl-front');
     back.classList.add('lfr-curl-back');
     const span=Math.ceil(Math.hypot(g.w,g.h))+2;
-    front.style.left=g.d>0?'50%':'0';
+    const windows=[stationary,front].map(page=>{
+      const mask=document.createElement('div');
+      mask.className='lfr-fold-window';
+      mask.style.width=span+'px';
+      mask.style.height=2*span+'px';
+      Object.assign(page.style,{left:'0',right:'auto',width:g.w+'px',height:g.h+'px'});
+      mask.append(page);
+      return mask;
+    });
+    Object.assign(back.style,{width:g.w+'px',height:g.h+'px'});
+    windows[1].append(back);
     const shade=(page,name)=>{
       const el=document.createElement('div');
       el.className=name;
@@ -973,13 +985,30 @@
     };
     const shadow=shade(stationary,'lfr-curl-shadow');
     const sheen=shade(back,'lfr-curl-sheen');
-    layer.replaceChildren(stationary,front,back);
+    layer.replaceChildren(...windows);
     layer.setAttribute('aria-hidden','true');
-    Object.assign(g,{layer,stationary,front,back,shadow,sheen,span});
+    Object.assign(g,{layer,stationary,front,back,shadow,sheen,windows,span});
+    const {w,h}=g;
     g.drawP=g.p;
     g.drawTilt=g.slant;
     g.lastPaint=performance.now();
     drawCurl(g,g.p,g.slant);
+    g.follow=now=>{
+      g.frame=0;
+      if(state.curl!==g)return;
+      // Smooth the displayed pose only. A late frame may not consume
+      // the entire displacement, even when several inputs arrive together.
+      const dt=Math.max(1,Math.min(32,now-g.lastPaint));
+      g.lastPaint=now;
+      const dp=g.p-g.drawP,da=g.slant-g.drawTilt;
+      const speed=Math.abs(dp)*w/dt;
+      g.drawP+=dp*(-Math.expm1(-dt/(13+13/(1+speed*3))));
+      g.drawTilt+=da*(-Math.expm1(-dt/34));
+      const moving=Math.abs(g.drawP-g.p)*w+Math.abs(g.drawTilt-g.slant)*h>.15;
+      if(!moving){g.drawP=g.p;g.drawTilt=g.slant;}
+      drawCurl(g,g.drawP,g.drawTilt);
+      if(moving)g.frame=requestAnimationFrame(g.follow);
+    };
   }
 
   function matrix(el,a,b,c,d,x,y){
@@ -987,28 +1016,31 @@
   }
 
   function drawCurl(g,p,slant) {
-    const {w,h,d,front,back,stationary,shadow,sheen,span}=g;
+    const {w,h,d,front,back,stationary,windows,shadow,sheen,span}=g;
     const lift=Math.sin(Math.PI*p);
     // Signed tilt can cross zero in either direction. Ease back to flat
     // near the binding and during release, without changing turn progress.
-    const tilt=slant*(1-p**6);
-    const nx=-d/Math.hypot(1,tilt), ny=tilt*Math.abs(nx);
-    const outer=d>0?2*w:0, offset=d>0?w:0, base=offset+w;
+    // Rotate about the middle of the fold. At the edges allow the fold
+    // to enter from a corner but never pass the binding. No pivot change
+    // at zero tilt, where even tiny reversals used to move the entire page.
+    const tilt=slant*(1-p**4);
+    const nx=-d/Math.hypot(1,tilt),ny=tilt*Math.abs(nx);
+    const outer=d>0?2*w:0,offset=d>0?w:0,base=offset+w;
     const room=w*(1-p);
-    const inset=w-room*Math.exp(-p*Math.abs(tilt)*h*.65/Math.max(1,room));
-    const k=nx*(outer-d*inset)+Math.min(0,ny*h);
+    const reach=Math.abs(tilt)*h/2;
+    const center=w*p-reach+room*Math.tanh(reach*(1-(1-p)**6)/Math.max(1,room));
+    const k=nx*(outer-d*center)+ny*h/2;
     // n is the inward normal, t=(-ny,nx) runs along the crease.
     const q=-ny*(offset+w/2)+nx*h/2-span;
     const x=nx*k-ny*q,y=ny*k+nx*q;
-    // Intersect the crease with the top and bottom edges in page space.
-    const top=k/nx-offset, bottom=top-ny*h/nx;
-    const half=(a,b,edge)=>'polygon('+edge+' 0,'+a+'px 0,'+b+'px 100%,'+edge+' 100%)';
-    stationary.style.clipPath=half(top,bottom,d>0?'100%':'0%');
-    front.style.clipPath=half(top,bottom,d>0?'0%':'100%');
+    matrix(windows[0],-nx,-ny,-ny,nx,x,y);
+    matrix(windows[1],nx,ny,-ny,nx,x,y);
+    const u=nx*offset-k,v=-ny*offset-q;
+    matrix(stationary,-nx,-ny,-ny,nx,-u,v);
+    matrix(front,nx,-ny,ny,nx,u,v);
     // Reflect the verso across the moving fold, including its print direction.
     const c=k-nx*base,b=-ny*base-q;
-    back.style.clipPath=half(w-top,w-bottom,d>0?'0%':'100%');
-    matrix(back,2*nx*nx-1,2*nx*ny,-2*nx*ny,1-2*ny*ny,base+2*c*nx,2*c*ny);
+    matrix(back,nx,ny,-ny,nx,c,b);
     const scale=.1+.9*lift;
     matrix(shadow,-nx*scale,-ny*scale,-ny,nx,x-offset,y);
     matrix(sheen,nx*scale,-ny*scale,ny,nx,-nx*c-ny*b,ny*c-nx*b);
@@ -1073,17 +1105,16 @@
         // Keep a minimum pull of half a leaf even when starting near the spine.
         g.travel=2*Math.max(g.w/2,g.d*(g.localX-g.w));
       }
-      // A short horizontal pull at a corner starts diagonally. Accumulate
-      // vertical travel only up to the limit, so reversals respond immediately.
-      if(g.slant===undefined){
+      // A small change of the crease angle rotates the reflected text by
+      // twice that angle. Use low gain around straight and let long arcs
+      // build up rotation. Preserve the entire range on either page.
+      if(g.steer===undefined){
         const bias=1-2*g.y0/g.h;
-        g.slant=.28*bias*Math.abs(bias);
+        g.steer=Math.sign(bias)*Math.min(.13*bias*bias,.35*(1-Math.abs(bias)));
       }
-      const step=(dy-g.dy)/g.h;
-      // Leave enough steering room even when starting very near an edge.
-      const outward=y=>Math.sign(g.y0-g.h/2)*Math.max(0,y*Math.sign(g.y0-g.h/2));
-      const steering=3.8*step+2.2*(outward(dy)-outward(g.dy))/g.h;
-      g.slant=Math.max(-1.35,Math.min(1.35,g.slant+steering));
+      g.steer=Math.max(-.85,Math.min(.85,g.steer+(dy-g.dy)/g.h));
+      const angle=1.02*g.steer+2.4*g.steer**3;
+      g.slant=Math.tan(.97*Math.tanh(angle/.97));
       g.dy=dy;
       g.distance=-dx*g.d;
       g.peak=Math.max(g.peak,g.distance);
@@ -1095,20 +1126,7 @@
         if(!g.layer)g.blocked=true;
         return; // startCurl already drew the initial frame.
       }
-      if(!g.frame)g.frame=requestAnimationFrame(follow);
-      function follow(now){
-        g.frame=0;
-        if(state.curl!==g)return;
-        // Filter small input steps in real time, independently of refresh rate.
-        const mix=1-Math.exp(-Math.max(1,now-g.lastPaint)/12);
-        g.lastPaint=now;
-        g.drawP+=(g.p-g.drawP)*mix;
-        g.drawTilt+=(g.slant-g.drawTilt)*mix;
-        const moving=Math.abs(g.drawP-g.p)*g.w+Math.abs(g.drawTilt-g.slant)*g.h>.6;
-        if(!moving){g.drawP=g.p;g.drawTilt=g.slant;}
-        drawCurl(g,g.drawP,g.drawTilt);
-        if(moving)g.frame=requestAnimationFrame(follow);
-      }
+      if(!g.frame)g.frame=requestAnimationFrame(g.follow);
     }
     pages.addEventListener('pointermove',move);
     pages.addEventListener('pointerup',e=>{

@@ -539,8 +539,10 @@
 #lfr-root .lfr-curl-sheen {
   width:68px;z-index:3;background:linear-gradient(90deg,#000b,#ffffff30 8%,#ffffff12 24%,#0003 58%,transparent)!important;
 }
-#lfr-root .lfr-curl > .lfr-page {
-  will-change:transform,clip-path;
+#lfr-root .lfr-fold-window,
+#lfr-root .lfr-fold-window > .lfr-page {
+  position:absolute;left:0;top:0;overflow:hidden;transform-origin:0 0;
+  will-change:transform;
   contain:paint;
 }
 #lfr-root .lfr-curl .lfr-flip-stationary::before {display:none}
