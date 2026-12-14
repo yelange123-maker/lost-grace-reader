@@ -799,7 +799,7 @@
   }
   function buildOverlay() {
     const root = document.createElement('div'); root.id = 'lfr-root';
-    root.innerHTML = `<div class="lfr-backdrop"></div><section class="lfr-book" role="dialog" aria-modal="true" aria-label="小鱼阅读器"><div class="lfr-tools"><span class="lfr-title">小鱼阅读器 · v0.4.9</span><button data-action="smaller" title="缩小字号">A−</button><button data-action="larger" title="放大字号">A+</button><button data-action="close" title="退出阅读模式">退出 ✕</button><button data-action="settings" title="阅读设置">⚙</button></div><div class="lfr-settings" hidden><label><input type="checkbox" class="lfr-align-toggle" checked> 对齐酒馆聊天区域</label><label><input type="checkbox" class="lfr-curl-toggle"> 跟手卷页</label><label><input type="checkbox" class="lfr-paper-toggle"> 曲面卷页（实验）</label><label><input type="checkbox" class="lfr-penguin-toggle"> 显示弹幕</label><label><input type="checkbox" class="lfr-phone-toggle"> 显示手机聊天美化（短信、贴图、红包等）</label><details class="lfr-speed"><summary>翻页诊断</summary><div class="lfr-report"></div><button type="button" data-action="motion-mode">本次改用逐帧模式</button></details><button type="button" class="lfr-debug-toggle" data-action="toggle-debug" aria-pressed="false">Debug：关闭</button><label for="lfr-tags">清洗标签（每行一个标签名，不带尖括号）</label><textarea id="lfr-tags" spellcheck="false"></textarea><div class="lfr-settings-actions"><button data-action="save-settings">保存并重新排版</button><button data-action="cancel-settings">取消</button></div></div><div class="lfr-pages"><article class="lfr-page" data-page="left"></article><article class="lfr-page" data-page="right"></article><span class="lfr-num lfr-num-left"></span><span class="lfr-num lfr-num-right"></span><div class="lfr-notice" aria-live="polite"></div></div></section>`;
+    root.innerHTML = `<div class="lfr-backdrop"></div><section class="lfr-book" role="dialog" aria-modal="true" aria-label="小鱼阅读器"><div class="lfr-tools"><span class="lfr-title">小鱼阅读器 · v0.5.0</span><button data-action="smaller" title="缩小字号">A−</button><button data-action="larger" title="放大字号">A+</button><button data-action="close" title="退出阅读模式">退出 ✕</button><button data-action="settings" title="阅读设置">⚙</button></div><div class="lfr-settings" hidden><label><input type="checkbox" class="lfr-align-toggle" checked> 对齐酒馆聊天区域</label><label><input type="checkbox" class="lfr-curl-toggle"> 跟手卷页</label><label><input type="checkbox" class="lfr-paper-toggle"> 曲面卷页（实验）</label><label><input type="checkbox" class="lfr-penguin-toggle"> 显示弹幕</label><label><input type="checkbox" class="lfr-phone-toggle"> 显示手机聊天美化（短信、贴图、红包等）</label><details class="lfr-speed"><summary>翻页诊断</summary><div class="lfr-report"></div><button type="button" data-action="compare-motion">对比 v0.4.9</button><button type="button" data-action="motion-mode">本次改用逐帧模式</button></details><button type="button" class="lfr-debug-toggle" data-action="toggle-debug" aria-pressed="false">Debug：关闭</button><label for="lfr-tags">清洗标签（每行一个标签名，不带尖括号）</label><textarea id="lfr-tags" spellcheck="false"></textarea><div class="lfr-settings-actions"><button data-action="save-settings">保存并重新排版</button><button data-action="cancel-settings">取消</button></div></div><div class="lfr-pages"><article class="lfr-page" data-page="left"></article><article class="lfr-page" data-page="right"></article><span class="lfr-num lfr-num-left"></span><span class="lfr-num lfr-num-right"></span><div class="lfr-notice" aria-live="polite"></div></div></section>`;
     document.body.append(root);
     state.root = root;
     cssFont();
@@ -821,9 +821,14 @@
     root.addEventListener('click', e => {
       const action = e.target.closest('[data-action]')?.dataset.action;
       if (action === 'close') return closeReader();
-      if(action==='motion-mode'){
-        state.frameOnly=!state.frameOnly;
-        e.target.textContent=state.frameOnly?'恢复同步补间':'本次改用逐帧模式';
+      if(action==='compare-motion'||action==='motion-mode'){
+        if(action==='compare-motion'){
+          state.shortPath=!state.shortPath;
+          state.frameOnly=false;
+        }else{
+          state.frameOnly=!state.frameOnly;
+          state.shortPath=false;
+        }
         $('.lfr-settings',root).hidden=true;
         root.classList.remove('lfr-show-tools');
         return;
@@ -847,6 +852,9 @@
         if (!panel.hidden) {
           const mode=$('[data-action="motion-mode"]',panel);
           mode.hidden=state.curvedPaper||!state.softCurl||!window.KeyframeEffect;
+          const compare=$('[data-action="compare-motion"]',panel);
+          compare.hidden=mode.hidden;
+          compare.textContent=state.shortPath?'恢复 v0.5.0':'对比 v0.4.9';
           mode.textContent=state.frameOnly?'恢复同步补间':'本次改用逐帧模式';
           $('.lfr-report',panel).textContent=state.turnReport||'请先连续拖动纸页约一秒再松手。';
           $('.lfr-curl-toggle', panel).checked = state.softCurl;
@@ -1203,12 +1211,13 @@
     };
     const overlap=stats.framePauses.filter(([a,b])=>stats.touchPauses.some(([x,y])=>Math.min(b,y)-Math.max(a,x)>25)).length;
     const lines=[
-      (g.gpu?'曲面':g.native?'同步补间':g.isolated?'独立图层':'普通图层')+' · 拖动 '+Math.round(performance.now()-stats.start)+' ms',
+      (g.gpu?'曲面':g.native?(g.shortPath?'同步补间 84 ms':'同步补间 144 ms'):g.isolated?'独立图层':'普通图层')+' · 拖动 '+Math.round(performance.now()-stats.start)+' ms',
       '触摸间隔　'+describe(stats.inputs),
       '绘制回调　'+describe(stats.gaps),
       '首帧准备　'+Math.round(stats.setup)+' ms　超过 50 ms 的回调间隔 '+stats.gaps.filter(t=>t>50).length+' 次'
     ];
     lines.push('触摸与绘制长间隔重叠 '+overlap+' 次 · 更新动画最长 '+stats.cost.toFixed(1)+' ms');
+    if(g.native&&stats.activeGaps)lines.push('补间时长覆盖 '+stats.bridged+' / '+stats.activeGaps+' 次移动中的长间隔（估算）');
     if(stats.gaps.length<8)lines.push('采样较少，建议连续拖动一秒。');
     else if(stats.gaps.some(t=>t>50))lines.push('绘制回调存在长间隔。');
     else if(stats.inputs.length&&stats.inputs.every(t=>t>40))lines.push('触摸更新较稀疏。');
@@ -1255,24 +1264,33 @@
     // One clock for the entire fold. Never restart a CSS transition on
     // individual layers: the clipping and inverse transforms must agree.
     if(!g.gpu)g.parts=[...g.windows,g.stationary,g.front,g.back,g.shadow,g.sheen];
+    g.shortPath=!!state.shortPath;
     g.native=!state.frameOnly&&g.isolated&&window.KeyframeEffect&&window.Animation&&
       KeyframeEffect.prototype.setKeyframes&&document.timeline?.currentTime!=null;
     g.drawP=g.p;
     g.drawTilt=g.slant;
     drawCurl(g,g.p,g.slant);
     const clock=performance.now();
-    g.stats={start:g.started,setup:clock-g.started,last:clock,input:g.started,inputs:[],gaps:[],touchPauses:[],framePauses:[],cost:0};
+    g.stats={start:g.started,setup:clock-g.started,last:clock,input:g.started,inputs:[],gaps:[],touchPauses:[],framePauses:[],cost:0,bridged:0,activeGaps:0};
     g.paintedAt=clock;
     g.follow=()=>{
       if(state.curl!==g||g.released)return;
       const now=performance.now(),stats=g.stats;
       if(stats.gaps.length<1800)stats.gaps.push(now-stats.last);
-      if(now-stats.last>50)stats.framePauses.push([stats.last,now]);
+      const stalled=now-stats.last>50;
+      if(stalled)stats.framePauses.push([stats.last,now]);
       stats.last=now;
       if(g.native){
         const path=g.path,clock=document.timeline.currentTime;
+        // Check the path that was already in flight before the callback
+        // gap, independently of whether a new pointer event has arrived.
+        if(stalled&&path&&path.moving&&g.lastTick<path.start+path.duration){
+          stats.activeGaps++;
+          if(clock<=path.start+path.duration)stats.bridged++;
+        }
+        g.lastTick=clock;
         if(!path||path.p!==g.p||path.slant!==g.slant){
-          if(!path||clock-path.start>=23)planPath(g,g.p,g.slant,84);
+          if(!path||clock-path.start>=23)planPath(g,g.p,g.slant,g.shortPath?84:144);
         }
         if(g.native){
           g.frame=requestAnimationFrame(g.follow);
@@ -1312,14 +1330,24 @@
     if(g.tracks)for(const track of g.tracks)track.cancel();
     g.tracks=null;g.path=null;
   }
+  // The first 36 ms are almost linear across normal 60 Hz retargets.
+  // Keep a decreasing tail for long input gaps. Never extend beyond a
+  // reported touch. After a stall, distribute the jump over several frames.
+  const followCurve=[0,.65,.80,.915,1];
+  const resumeCurve=[0,.38,.69,.89,1];
   function planPath(g,p,slant,duration,release=false){
     const start=document.timeline.currentTime;
     if(start==null)return false;
     samplePath(g,start);
     const from=g.pose,points=[from];
-    const count=release?16:3;
+    const count=release?16:g.shortPath?3:4;
+    const elapsed=g.path?start-g.path.start:0;
+    const jump=Math.abs(p-from[0])*g.w+Math.abs(slant-from[1])*g.h*.5;
+    const recovery=elapsed>55?Math.max(0,Math.min(1,(jump-12)/48)):0;
     for(let i=1;i<=count;i++){
-      const t=i/count,f=release?t*(1+t-t*t):1-(1-t)**2;
+      const t=i/count;
+      const f=release?t*(1+t-t*t):g.shortPath?1-(1-t)**2:
+        followCurve[i]+recovery*(resumeCurve[i]-followCurve[i]);
       points.push(foldPose(g,from[0]+(p-from[0])*f,from[1]+(slant-from[1])*f));
     }
     const transforms=points.map(pt=>pageTransforms(g,pt));
@@ -1339,8 +1367,8 @@
         }
         track.startTime=start;
       }
-      g.path={points,start,duration,p,slant};
-      g.stats.cost=Math.max(g.stats.cost,performance.now()-g.stats.last);
+      g.path={points,start,duration,p,slant,moving:jump>.25};
+      if(!release)g.stats.cost=Math.max(g.stats.cost,performance.now()-g.stats.last);
       return true;
     }catch{
       stopPath(g);g.native=false;
@@ -1651,7 +1679,7 @@
     if(!text)return;
     if(!state.root)buildOverlay();
     clearFlip();stopStream();restoreSourceMessage();state.streamFrozen=[];state.streamSourceText='';
-    state.frameOnly=false;state.turnReport=null;state.sourceMessage=mes;state.raw=text;state.streamText=text;state.richSource=richSnapshot(mes);state.spread=0;
+    state.frameOnly=false;state.shortPath=false;state.turnReport=null;state.sourceMessage=mes;state.raw=text;state.streamText=text;state.richSource=richSnapshot(mes);state.spread=0;
     inheritAppearance(mes);
     state.root.hidden=false;state.root.classList.remove('lfr-show-tools');
     mes.classList.add('lfr-source-concealed');
