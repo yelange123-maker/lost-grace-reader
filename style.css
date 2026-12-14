@@ -527,3 +527,20 @@
 @media (orientation:landscape) and (pointer:coarse) and (prefers-reduced-motion:no-preference){
   #lfr-root .lfr-pages.lfr-drag-pages{touch-action:pinch-zoom}
 }
+/* v0.4.3: static page surfaces and static lighting textures */
+#lfr-root .lfr-curl-sheen,
+#lfr-root .lfr-curl-shadow {
+  position:absolute;left:0;top:0;overflow:hidden;transform-origin:0 0;
+  will-change:transform;pointer-events:none;
+}
+#lfr-root .lfr-curl-shadow {
+  width:90px;z-index:3;background:linear-gradient(90deg,#000a,#0004 30%,transparent)!important;
+}
+#lfr-root .lfr-curl-sheen {
+  width:68px;z-index:3;background:linear-gradient(90deg,#000b,#ffffff30 8%,#ffffff12 24%,#0003 58%,transparent)!important;
+}
+#lfr-root .lfr-curl > .lfr-page {
+  will-change:transform,clip-path;
+  contain:paint;
+}
+#lfr-root .lfr-curl .lfr-flip-stationary::before {display:none}

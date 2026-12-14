@@ -797,7 +797,7 @@
   }
   function buildOverlay() {
     const root = document.createElement('div'); root.id = 'lfr-root';
-    root.innerHTML = `<div class="lfr-backdrop"></div><section class="lfr-book" role="dialog" aria-modal="true" aria-label="小鱼阅读器"><div class="lfr-tools"><span class="lfr-title">小鱼阅读器 · v0.4.2</span><button data-action="smaller" title="缩小字号">A−</button><button data-action="larger" title="放大字号">A+</button><button data-action="close" title="退出阅读模式">退出 ✕</button><button data-action="settings" title="阅读设置">⚙</button></div><div class="lfr-settings" hidden><label><input type="checkbox" class="lfr-align-toggle" checked> 对齐酒馆聊天区域</label><label><input type="checkbox" class="lfr-curl-toggle"> 跟手卷页</label><label><input type="checkbox" class="lfr-penguin-toggle"> 显示弹幕</label><label><input type="checkbox" class="lfr-phone-toggle"> 显示手机聊天美化（短信、贴图、红包等）</label><button type="button" class="lfr-debug-toggle" data-action="toggle-debug" aria-pressed="false">Debug：关闭</button><label for="lfr-tags">清洗标签（每行一个标签名，不带尖括号）</label><textarea id="lfr-tags" spellcheck="false"></textarea><div class="lfr-settings-actions"><button data-action="save-settings">保存并重新排版</button><button data-action="cancel-settings">取消</button></div></div><div class="lfr-pages"><article class="lfr-page" data-page="left"></article><article class="lfr-page" data-page="right"></article><span class="lfr-num lfr-num-left"></span><span class="lfr-num lfr-num-right"></span><div class="lfr-notice" aria-live="polite"></div></div></section>`;
+    root.innerHTML = `<div class="lfr-backdrop"></div><section class="lfr-book" role="dialog" aria-modal="true" aria-label="小鱼阅读器"><div class="lfr-tools"><span class="lfr-title">小鱼阅读器 · v0.4.3</span><button data-action="smaller" title="缩小字号">A−</button><button data-action="larger" title="放大字号">A+</button><button data-action="close" title="退出阅读模式">退出 ✕</button><button data-action="settings" title="阅读设置">⚙</button></div><div class="lfr-settings" hidden><label><input type="checkbox" class="lfr-align-toggle" checked> 对齐酒馆聊天区域</label><label><input type="checkbox" class="lfr-curl-toggle"> 跟手卷页</label><label><input type="checkbox" class="lfr-penguin-toggle"> 显示弹幕</label><label><input type="checkbox" class="lfr-phone-toggle"> 显示手机聊天美化（短信、贴图、红包等）</label><button type="button" class="lfr-debug-toggle" data-action="toggle-debug" aria-pressed="false">Debug：关闭</button><label for="lfr-tags">清洗标签（每行一个标签名，不带尖括号）</label><textarea id="lfr-tags" spellcheck="false"></textarea><div class="lfr-settings-actions"><button data-action="save-settings">保存并重新排版</button><button data-action="cancel-settings">取消</button></div></div><div class="lfr-pages"><article class="lfr-page" data-page="left"></article><article class="lfr-page" data-page="right"></article><span class="lfr-num lfr-num-left"></span><span class="lfr-num lfr-num-right"></span><div class="lfr-notice" aria-live="polite"></div></div></section>`;
     document.body.append(root);
     state.root = root;
     cssFont();
@@ -956,81 +956,62 @@
   // Forward: old right page rotates right-to-left, with next left on its back.
   // Backward: old left page rotates left-to-right, with previous right on its back.
   // Curl surfaces are built once from the same snapshots as the click animation.
-  // Clip a page rectangle against the two parallel boundaries of a bend strip.
-  function stripClip(w,h,a,b,c,lo,hi) {
-    let poly=[[0,0],[w,0],[w,h],[0,h]];
-    for(const [limit,sign] of [[lo,1],[hi,-1]]) {
-      if(!Number.isFinite(limit)) continue;
-      const out=[];
-      for(let i=0;i<poly.length;i++){
-        const p=poly[i],q=poly[(i+1)%poly.length];
-        const u=sign*(a*p[0]+b*p[1]+c-limit),v=sign*(a*q[0]+b*q[1]+c-limit);
-        if(u>=0) out.push(p);
-        if((u>=0)!==(v>=0)){
-          const f=u/(u-v);
-          out.push([p[0]+f*(q[0]-p[0]),p[1]+f*(q[1]-p[1])]);
-        }
-      }
-      poly=out;
-    }
-    return poly.length<3?'inset(100%)':'polygon('+poly.map(([x,y])=>x+'px '+y+'px').join(',')+')';
-  }
-
   function startCurl(g,layer,stationary,front,back) {
     layer.classList.add('lfr-curl');
     front.classList.remove('lfr-flip-face','lfr-flip-front');
-    front.classList.add('lfr-curl-front');
-    front.style.left=g.d>0?'50%':'0';
     back.classList.remove('lfr-flip-face','lfr-flip-back');
+    front.classList.add('lfr-curl-front');
     back.classList.add('lfr-curl-back');
-    const shadow=document.createElement('div');
-    shadow.className='lfr-curl-shadow';
-    const strips=[back,back.cloneNode(true),back.cloneNode(true),back.cloneNode(true)];
-    layer.replaceChildren(stationary,shadow,front,...strips);
+    const span=Math.ceil(Math.hypot(g.w,g.h))+2;
+    front.style.left=g.d>0?'50%':'0';
+    const shade=(page,name)=>{
+      const el=document.createElement('div');
+      el.className=name;
+      el.style.height=2*span+'px';
+      page.append(el);
+      return el;
+    };
+    const shadow=shade(stationary,'lfr-curl-shadow');
+    const sheen=shade(back,'lfr-curl-sheen');
+    layer.replaceChildren(stationary,front,back);
     layer.setAttribute('aria-hidden','true');
-    Object.assign(g,{layer,stationary,front,shadow,strips});
-    drawCurl(g);
+    Object.assign(g,{layer,stationary,front,back,shadow,sheen,span});
+    g.drawP=g.p;
+    g.drawTilt=g.slant;
+    g.lastPaint=performance.now();
+    drawCurl(g,g.p,g.slant);
   }
 
-  function drawCurl(g) {
-    const {w,h,d,p,front,shadow,strips}=g;
+  function matrix(el,a,b,c,d,x,y){
+    el.style.transform='matrix('+a+','+b+','+c+','+d+','+x+','+y+')';
+  }
+
+  function drawCurl(g,p,slant) {
+    const {w,h,d,front,back,stationary,shadow,sheen,span}=g;
     const lift=Math.sin(Math.PI*p);
-    // The crease is perpendicular to the corner's travel. Limit its tilt so
-    // neither end can pass through the binding, even on a very tall spread.
-    const top=g.y0<h/2, edge=top?0:h;
-    const inward=(top?1:-1)*g.dy;
-    const corner=Math.max(0,1-2*Math.min(g.y0,h-g.y0)/h);
-    const tilt=Math.min(.78,(1-p)*w/h*.88,
-      Math.max(0,(corner*corner*.34+inward/Math.max(50,2*w*p)))*(1-Math.pow(p,3)));
-    const cos=1/Math.hypot(1,tilt), nx=-d*cos, ny=(top?1:-1)*tilt*cos;
-    const radius=Math.min(38,w*.105)*lift;
-    const arc=radius*Math.PI/2, loss=arc-radius;
-    const outer=d>0?2*w:0, base=d>0?2*w:w, offset=d>0?w:0;
-    const k=nx*outer+ny*edge+w*p*cos+loss/2;
-    const cut=k-nx*offset;
-    front.style.clipPath=stripClip(w,h,-nx,-ny,cut,-Infinity,0);
-    g.stationary.style.clipPath=shadow.style.clipPath=stripClip(w,h,-nx,-ny,cut,0,Infinity);
-    shadow.style.left=offset+'px';
-    // CSS gradients start at the minimum dot product of the box corners.
-    const stop=-cut-Math.min(0,-nx*w)-Math.min(0,-ny*h);
-    shadow.style.background='linear-gradient('+Math.atan2(-nx,ny)+'rad, #000a '+stop+'px, transparent '+(stop+radius*2.6+5)+'px)';
-    shadow.style.opacity=Math.min(1,lift*4);
-    // t = signed distance from the crease on the unbent sheet. Project a
-    // quarter cylinder onto the screen, then continue along a flat verso.
-    // The horizontal reflection accounts for the printed reverse side.
-    const c=k-nx*base;
-    for(let i=0;i<strips.length;i++){
-      const style=strips[i].style;
-      const lo=arc*i/3, hi=i===3?Infinity:arc*(i+1)/3;
-      const v0=radius*(1-Math.cos(i*Math.PI/6));
-      const slope=i===3?1:(Math.cos(i*Math.PI/6)-Math.cos((i+1)*Math.PI/6))*6/Math.PI;
-      const m=1+slope, shift=m*c+v0-slope*lo;
-      style.clipPath=stripClip(w,h,nx,-ny,c,lo,hi+.85);
-      style.transform='matrix('+[-1+m*nx*nx,m*nx*ny,-m*nx*ny,1-m*ny*ny,base+nx*shift,ny*shift].join(',')+')';
-      const start=lo-c-Math.min(0,nx*w)-Math.min(0,-ny*h);
-      const shades=['#0009','#ffffff14','#ffffff09','transparent'];
-      style.backgroundImage=i===3?'none':'linear-gradient('+Math.atan2(nx,ny)+'rad,'+shades[i]+' '+start+'px,'+shades[i+1]+' '+(start+arc/3)+'px)';
-    }
+    // Signed tilt can cross zero in either direction. Ease back to flat
+    // near the binding and during release, without changing turn progress.
+    const tilt=slant*(1-p**6);
+    const nx=-d/Math.hypot(1,tilt), ny=tilt*Math.abs(nx);
+    const outer=d>0?2*w:0, offset=d>0?w:0, base=offset+w;
+    const room=w*(1-p);
+    const inset=w-room*Math.exp(-p*Math.abs(tilt)*h*.65/Math.max(1,room));
+    const k=nx*(outer-d*inset)+Math.min(0,ny*h);
+    // n is the inward normal, t=(-ny,nx) runs along the crease.
+    const q=-ny*(offset+w/2)+nx*h/2-span;
+    const x=nx*k-ny*q,y=ny*k+nx*q;
+    // Intersect the crease with the top and bottom edges in page space.
+    const top=k/nx-offset, bottom=top-ny*h/nx;
+    const half=(a,b,edge)=>'polygon('+edge+' 0,'+a+'px 0,'+b+'px 100%,'+edge+' 100%)';
+    stationary.style.clipPath=half(top,bottom,d>0?'100%':'0%');
+    front.style.clipPath=half(top,bottom,d>0?'0%':'100%');
+    // Reflect the verso across the moving fold, including its print direction.
+    const c=k-nx*base,b=-ny*base-q;
+    back.style.clipPath=half(w-top,w-bottom,d>0?'0%':'100%');
+    matrix(back,2*nx*nx-1,2*nx*ny,-2*nx*ny,1-2*ny*ny,base+2*c*nx,2*c*ny);
+    const scale=.1+.9*lift;
+    matrix(shadow,-nx*scale,-ny*scale,-ny,nx,x-offset,y);
+    matrix(sheen,nx*scale,-ny*scale,ny,nx,-nx*c-ny*b,ny*c-nx*b);
   }
 
   function tapSpread(pages,clientX) {
@@ -1092,6 +1073,17 @@
         // Keep a minimum pull of half a leaf even when starting near the spine.
         g.travel=2*Math.max(g.w/2,g.d*(g.localX-g.w));
       }
+      // A short horizontal pull at a corner starts diagonally. Accumulate
+      // vertical travel only up to the limit, so reversals respond immediately.
+      if(g.slant===undefined){
+        const bias=1-2*g.y0/g.h;
+        g.slant=.28*bias*Math.abs(bias);
+      }
+      const step=(dy-g.dy)/g.h;
+      // Leave enough steering room even when starting very near an edge.
+      const outward=y=>Math.sign(g.y0-g.h/2)*Math.max(0,y*Math.sign(g.y0-g.h/2));
+      const steering=3.8*step+2.2*(outward(dy)-outward(g.dy))/g.h;
+      g.slant=Math.max(-1.35,Math.min(1.35,g.slant+steering));
       g.dy=dy;
       g.distance=-dx*g.d;
       g.peak=Math.max(g.peak,g.distance);
@@ -1103,10 +1095,20 @@
         if(!g.layer)g.blocked=true;
         return; // startCurl already drew the initial frame.
       }
-      if(!g.frame)g.frame=requestAnimationFrame(()=>{
+      if(!g.frame)g.frame=requestAnimationFrame(follow);
+      function follow(now){
         g.frame=0;
-        if(state.curl===g)drawCurl(g);
-      });
+        if(state.curl!==g)return;
+        // Filter small input steps in real time, independently of refresh rate.
+        const mix=1-Math.exp(-Math.max(1,now-g.lastPaint)/12);
+        g.lastPaint=now;
+        g.drawP+=(g.p-g.drawP)*mix;
+        g.drawTilt+=(g.slant-g.drawTilt)*mix;
+        const moving=Math.abs(g.drawP-g.p)*g.w+Math.abs(g.drawTilt-g.slant)*g.h>.6;
+        if(!moving){g.drawP=g.p;g.drawTilt=g.slant;}
+        drawCurl(g,g.drawP,g.drawTilt);
+        if(moving)g.frame=requestAnimationFrame(follow);
+      }
     }
     pages.addEventListener('pointermove',move);
     pages.addEventListener('pointerup',e=>{
@@ -1138,14 +1140,14 @@
         if(state.curl!==g)return;
         try{if(done){state.spread+=g.d;render();}}finally{clearFlip();}
       };
-      const from=g.p, target=done?1:0, y=g.dy, start=performance.now();
-      const duration=100+140*Math.abs(target-from);
+      const from=g.drawP, target=done?1:0, angle=g.drawTilt, start=performance.now();
+      const duration=125+145*Math.abs(target-from)+35*Math.abs(angle);
       const settle=now=>{
         if(state.curl!==g)return;
-        const t=clamp((now-start)/duration), f=1-(1-t)**3;
+        const t=clamp((now-start)/duration), f=t*(1+t-t*t);
         g.p=from+(target-from)*f;
-        g.dy=y*(1-f);
-        if(t<1){drawCurl(g);g.frame=requestAnimationFrame(settle);return;}
+        g.slant=angle*(1-f);
+        if(t<1){drawCurl(g,g.p,g.slant);g.frame=requestAnimationFrame(settle);return;}
         state.finishFlip();
       };
       g.frame=requestAnimationFrame(settle);
