@@ -799,7 +799,7 @@
   }
   function buildOverlay() {
     const root = document.createElement('div'); root.id = 'lfr-root';
-    root.innerHTML = `<div class="lfr-backdrop"></div><section class="lfr-book" role="dialog" aria-modal="true" aria-label="小鱼阅读器"><div class="lfr-tools"><span class="lfr-title">小鱼阅读器 · v0.4.8</span><button data-action="smaller" title="缩小字号">A−</button><button data-action="larger" title="放大字号">A+</button><button data-action="close" title="退出阅读模式">退出 ✕</button><button data-action="settings" title="阅读设置">⚙</button></div><div class="lfr-settings" hidden><label><input type="checkbox" class="lfr-align-toggle" checked> 对齐酒馆聊天区域</label><label><input type="checkbox" class="lfr-curl-toggle"> 跟手卷页</label><label><input type="checkbox" class="lfr-paper-toggle"> 曲面卷页（实验）</label><label><input type="checkbox" class="lfr-penguin-toggle"> 显示弹幕</label><label><input type="checkbox" class="lfr-phone-toggle"> 显示手机聊天美化（短信、贴图、红包等）</label><details class="lfr-speed"><summary>翻页诊断</summary><div class="lfr-report"></div></details><button type="button" class="lfr-debug-toggle" data-action="toggle-debug" aria-pressed="false">Debug：关闭</button><label for="lfr-tags">清洗标签（每行一个标签名，不带尖括号）</label><textarea id="lfr-tags" spellcheck="false"></textarea><div class="lfr-settings-actions"><button data-action="save-settings">保存并重新排版</button><button data-action="cancel-settings">取消</button></div></div><div class="lfr-pages"><article class="lfr-page" data-page="left"></article><article class="lfr-page" data-page="right"></article><span class="lfr-num lfr-num-left"></span><span class="lfr-num lfr-num-right"></span><div class="lfr-notice" aria-live="polite"></div></div></section>`;
+    root.innerHTML = `<div class="lfr-backdrop"></div><section class="lfr-book" role="dialog" aria-modal="true" aria-label="小鱼阅读器"><div class="lfr-tools"><span class="lfr-title">小鱼阅读器 · v0.4.9</span><button data-action="smaller" title="缩小字号">A−</button><button data-action="larger" title="放大字号">A+</button><button data-action="close" title="退出阅读模式">退出 ✕</button><button data-action="settings" title="阅读设置">⚙</button></div><div class="lfr-settings" hidden><label><input type="checkbox" class="lfr-align-toggle" checked> 对齐酒馆聊天区域</label><label><input type="checkbox" class="lfr-curl-toggle"> 跟手卷页</label><label><input type="checkbox" class="lfr-paper-toggle"> 曲面卷页（实验）</label><label><input type="checkbox" class="lfr-penguin-toggle"> 显示弹幕</label><label><input type="checkbox" class="lfr-phone-toggle"> 显示手机聊天美化（短信、贴图、红包等）</label><details class="lfr-speed"><summary>翻页诊断</summary><div class="lfr-report"></div><button type="button" data-action="motion-mode">本次改用逐帧模式</button></details><button type="button" class="lfr-debug-toggle" data-action="toggle-debug" aria-pressed="false">Debug：关闭</button><label for="lfr-tags">清洗标签（每行一个标签名，不带尖括号）</label><textarea id="lfr-tags" spellcheck="false"></textarea><div class="lfr-settings-actions"><button data-action="save-settings">保存并重新排版</button><button data-action="cancel-settings">取消</button></div></div><div class="lfr-pages"><article class="lfr-page" data-page="left"></article><article class="lfr-page" data-page="right"></article><span class="lfr-num lfr-num-left"></span><span class="lfr-num lfr-num-right"></span><div class="lfr-notice" aria-live="polite"></div></div></section>`;
     document.body.append(root);
     state.root = root;
     cssFont();
@@ -821,6 +821,13 @@
     root.addEventListener('click', e => {
       const action = e.target.closest('[data-action]')?.dataset.action;
       if (action === 'close') return closeReader();
+      if(action==='motion-mode'){
+        state.frameOnly=!state.frameOnly;
+        e.target.textContent=state.frameOnly?'恢复同步补间':'本次改用逐帧模式';
+        $('.lfr-settings',root).hidden=true;
+        root.classList.remove('lfr-show-tools');
+        return;
+      }
       if (action === 'toggle-debug') {
         const enabled = root.classList.toggle('lfr-debug-enabled');
         debug.hidden = !enabled;
@@ -838,6 +845,9 @@
         const panel = $('.lfr-settings', root);
         panel.hidden = !panel.hidden;
         if (!panel.hidden) {
+          const mode=$('[data-action="motion-mode"]',panel);
+          mode.hidden=state.curvedPaper||!state.softCurl||!window.KeyframeEffect;
+          mode.textContent=state.frameOnly?'恢复同步补间':'本次改用逐帧模式';
           $('.lfr-report',panel).textContent=state.turnReport||'请先连续拖动纸页约一秒再松手。';
           $('.lfr-curl-toggle', panel).checked = state.softCurl;
           const paper=$('.lfr-paper-toggle',panel);
@@ -1191,12 +1201,14 @@
       const sorted=list.slice().sort((a,b)=>a-b);
       return '中位 '+Math.round(sorted[sorted.length>>1])+' ms，最长 '+Math.round(sorted[sorted.length-1])+' ms';
     };
+    const overlap=stats.framePauses.filter(([a,b])=>stats.touchPauses.some(([x,y])=>Math.min(b,y)-Math.max(a,x)>25)).length;
     const lines=[
-      (g.gpu?'曲面':g.isolated?'独立图层':'普通图层')+' · 拖动 '+Math.round(performance.now()-stats.start)+' ms',
+      (g.gpu?'曲面':g.native?'同步补间':g.isolated?'独立图层':'普通图层')+' · 拖动 '+Math.round(performance.now()-stats.start)+' ms',
       '触摸间隔　'+describe(stats.inputs),
       '绘制回调　'+describe(stats.gaps),
       '首帧准备　'+Math.round(stats.setup)+' ms　超过 50 ms 的回调间隔 '+stats.gaps.filter(t=>t>50).length+' 次'
     ];
+    lines.push('触摸与绘制长间隔重叠 '+overlap+' 次 · 更新动画最长 '+stats.cost.toFixed(1)+' ms');
     if(stats.gaps.length<8)lines.push('采样较少，建议连续拖动一秒。');
     else if(stats.gaps.some(t=>t>50))lines.push('绘制回调存在长间隔。');
     else if(stats.inputs.length&&stats.inputs.every(t=>t>40))lines.push('触摸更新较稀疏。');
@@ -1242,17 +1254,31 @@
     layer.setAttribute('aria-hidden','true');
     // One clock for the entire fold. Never restart a CSS transition on
     // individual layers: the clipping and inverse transforms must agree.
+    if(!g.gpu)g.parts=[...g.windows,g.stationary,g.front,g.back,g.shadow,g.sheen];
+    g.native=!state.frameOnly&&g.isolated&&window.KeyframeEffect&&window.Animation&&
+      KeyframeEffect.prototype.setKeyframes&&document.timeline?.currentTime!=null;
     g.drawP=g.p;
     g.drawTilt=g.slant;
     drawCurl(g,g.p,g.slant);
     const clock=performance.now();
-    g.stats={start:g.started,setup:clock-g.started,last:clock,input:g.started,inputs:[],gaps:[]};
+    g.stats={start:g.started,setup:clock-g.started,last:clock,input:g.started,inputs:[],gaps:[],touchPauses:[],framePauses:[],cost:0};
     g.paintedAt=clock;
     g.follow=()=>{
       if(state.curl!==g||g.released)return;
       const now=performance.now(),stats=g.stats;
       if(stats.gaps.length<1800)stats.gaps.push(now-stats.last);
+      if(now-stats.last>50)stats.framePauses.push([stats.last,now]);
       stats.last=now;
+      if(g.native){
+        const path=g.path,clock=document.timeline.currentTime;
+        if(!path||path.p!==g.p||path.slant!==g.slant){
+          if(!path||clock-path.start>=23)planPath(g,g.p,g.slant,84);
+        }
+        if(g.native){
+          g.frame=requestAnimationFrame(g.follow);
+          return;
+        }
+      }
       // Integrate elapsed paint time, not the age of the newest input.
       // The latest sample often arrives immediately before this callback.
       const dt=Math.min(48,Math.max(1,now-g.paintedAt));
@@ -1264,49 +1290,95 @@
         const mix=error<.12?1:-Math.expm1(-dt/tau);
         g.drawP+=dp*mix;g.drawTilt+=da*mix;
         drawCurl(g,g.drawP,g.drawTilt);
+        stats.cost=Math.max(stats.cost,performance.now()-now);
       }
       g.frame=requestAnimationFrame(g.follow);
     };
     g.frame=requestAnimationFrame(g.follow);
   }
 
-  function matrix(el,a,b,c,d,x,y){
-    el.style.transform='matrix('+a+','+b+','+c+','+d+','+x+','+y+')';
+  // The browser can advance this short, bounded path even when a script
+  // misses a callback. Never project motion beyond the latest finger sample.
+  function samplePath(g,now){
+    const path=g.path;
+    if(!path)return;
+    const last=path.points.length-1;
+    const u=Math.max(0,Math.min(1,(now-path.start)/path.duration))*last;
+    const i=Math.min(last-1,Math.floor(u)),a=path.points[i],b=path.points[i+1];
+    g.pose=a.map((x,j)=>x+(b[j]-x)*(u-i));
+    g.drawP=g.pose[0];g.drawTilt=g.pose[1];
+  }
+  function stopPath(g){
+    if(g.tracks)for(const track of g.tracks)track.cancel();
+    g.tracks=null;g.path=null;
+  }
+  function planPath(g,p,slant,duration,release=false){
+    const start=document.timeline.currentTime;
+    if(start==null)return false;
+    samplePath(g,start);
+    const from=g.pose,points=[from];
+    const count=release?16:3;
+    for(let i=1;i<=count;i++){
+      const t=i/count,f=release?t*(1+t-t*t):1-(1-t)**2;
+      points.push(foldPose(g,from[0]+(p-from[0])*f,from[1]+(slant-from[1])*f));
+    }
+    const transforms=points.map(pt=>pageTransforms(g,pt));
+    try{
+      // Reuse the same seven effects. Explicit common start time, offsets
+      // and inverse transforms keep stationary text fixed between keyframes.
+      g.tracks??=[];
+      for(let i=0;i<g.parts.length;i++){
+        const frames=transforms.map(row=>({transform:row[i]}));
+        let track=g.tracks[i];
+        if(!track){
+          track=new Animation(new KeyframeEffect(g.parts[i],frames,{duration,fill:'both'}),document.timeline);
+          g.tracks.push(track);
+        }else{
+          track.effect.setKeyframes(frames);
+          if(release)track.effect.updateTiming({duration});
+        }
+        track.startTime=start;
+      }
+      g.path={points,start,duration,p,slant};
+      g.stats.cost=Math.max(g.stats.cost,performance.now()-g.stats.last);
+      return true;
+    }catch{
+      stopPath(g);g.native=false;
+      drawCurl(g,g.drawP,g.drawTilt);
+      return false;
+    }
   }
 
-  function drawCurl(g,p,slant) {
-    const {w,h,d,front,back,stationary,windows,shadow,sheen,span}=g;
-    const lift=Math.sin(Math.PI*p);
-    // Signed tilt can cross zero in either direction. Ease back to flat
-    // near the binding and during release, without changing turn progress.
-    // Rotate about the middle of the fold. At the edges allow the fold
-    // to enter from a corner but never pass the binding. No pivot change
-    // at zero tilt, where even tiny reversals used to move the entire page.
-    const tilt=slant*(1-p**6);
-    const nx=-d/Math.hypot(1,tilt),ny=tilt*Math.abs(nx);
-    const outer=d>0?2*w:0,offset=d>0?w:0,base=offset+w;
-    const room=w*(1-p);
-    const reach=Math.abs(tilt)*h/2;
+  function foldPose(g,p,slant){
+    const {w,h,d}=g,tilt=slant*(1-p**6);
+    const reach=Math.abs(tilt)*h/2,room=w*(1-p);
     const center=w*p-reach+room*Math.tanh(reach*(1-(1-p)**6)/Math.max(1,room));
-    const k=nx*(outer-d*center)+ny*h/2;
+    return [p,slant,(d>0?2*w:0)-d*center,(d>0?Math.PI:0)-d*Math.atan(tilt),.1+.9*Math.sin(Math.PI*p)];
+  }
+
+  function pageTransforms(g,pose){
+    const {w,h,d,span}=g,offset=d>0?w:0,base=offset+w;
+    const [,,ax,angle,scale]=pose,ay=h/2;
+    const T=(x,y)=>'translate3d('+x+'px,'+y+'px,0) ';
+    const R=a=>'rotate('+a+'rad) ';
+    const mirror='scaleX(-1) ';
+    const axis=T(ax,ay)+R(angle)+T(0,-span);
+    const flat=T(0,span)+R(-angle)+T(offset-ax,-ay);
+    const light=R(angle)+T(0,-span)+'scaleX('+scale+')';
+    return [axis+mirror,axis,mirror+flat,flat,
+      T(0,span)+mirror+R(-angle)+T(base-ax,-ay)+mirror,
+      T(ax-offset,ay)+light+mirror,mirror+T(ax-base,ay)+light+mirror];
+  }
+
+  function drawCurl(g,p,slant){
+    const pose=g.pose=foldPose(g,p,slant);
     if(g.gpu){
-      g.gpu.draw(nx,ny,k,Math.min(23,.052*w)*lift);
+      const nx=Math.cos(pose[3]),ny=Math.sin(pose[3]);
+      g.gpu.draw(nx,ny,nx*pose[2]+ny*g.h/2,Math.min(23,.052*g.w)*Math.sin(Math.PI*p));
       return;
     }
-    // n is the inward normal, t=(-ny,nx) runs along the crease.
-    const q=-ny*(offset+w/2)+nx*h/2-span;
-    const x=nx*k-ny*q,y=ny*k+nx*q;
-    matrix(windows[0],-nx,-ny,-ny,nx,x,y);
-    matrix(windows[1],nx,ny,-ny,nx,x,y);
-    const u=nx*offset-k,v=-ny*offset-q;
-    matrix(stationary,-nx,-ny,-ny,nx,-u,v);
-    matrix(front,nx,-ny,ny,nx,u,v);
-    // Reflect the verso across the moving fold, including its print direction.
-    const c=k-nx*base,b=-ny*base-q;
-    matrix(back,nx,ny,-ny,nx,c,b);
-    const scale=.1+.9*lift;
-    matrix(shadow,-nx*scale,-ny*scale,-ny,nx,x-offset,y);
-    matrix(sheen,nx*scale,-ny*scale,ny,nx,-nx*c-ny*b,ny*c-nx*b);
+    const transforms=pageTransforms(g,pose);
+    g.parts.forEach((part,i)=>{part.style.transform=transforms[i];});
   }
 
   function tapSpread(pages,clientX) {
@@ -1393,12 +1465,19 @@
       }
       if(e.type==='pointerup')return;
       const now=performance.now(),gap=now-g.stats.input;
+      if(gap>50)g.stats.touchPauses.push([g.stats.input,now]);
       g.stats.input=now;
       if(gap>0&&g.stats.inputs.length<1800)g.stats.inputs.push(gap);
       if(gap>=4&&gap<120)g.period=g.period===undefined?gap:.7*g.period+.3*gap;
       else if(gap>=120)g.period=17;
     }
-    pages.addEventListener('pointermove',move);
+    pages.addEventListener('pointermove',e=>{
+      move(e);
+      if(pending?.d&&pending.id===e.pointerId)e.stopPropagation();
+    });
+    pages.addEventListener('touchmove',e=>{
+      if(pending?.d&&e.touches.length===1)e.stopPropagation();
+    },{passive:true});
     pages.addEventListener('pointerup',e=>{
       const g=pending;
       if(!g||g.id!==e.pointerId)return;
@@ -1430,8 +1509,15 @@
         if(state.curl!==g)return;
         try{if(done){state.spread+=g.d;render();}}finally{clearFlip();}
       };
+      if(g.native)samplePath(g,document.timeline.currentTime);
       const from=g.drawP, target=done?1:0, angle=g.drawTilt, start=performance.now();
       const duration=125+145*Math.abs(target-from)+35*Math.abs(angle);
+      if(g.native&&planPath(g,target,0,duration,true)){
+        const finish=state.finishFlip;
+        g.tracks[0].onfinish=finish;
+        state.flipTimer=setTimeout(finish,duration+90);
+        return;
+      }
       const settle=now=>{
         if(state.curl!==g)return;
         const t=clamp((now-start)/duration), f=t*(1+t-t*t);
@@ -1450,6 +1536,7 @@
       const g=state.curl;
       if(g){
         cancelAnimationFrame(g.frame);
+        stopPath(g);
         state.curl=null;
         state.swiped=Date.now();
       }
@@ -1564,7 +1651,7 @@
     if(!text)return;
     if(!state.root)buildOverlay();
     clearFlip();stopStream();restoreSourceMessage();state.streamFrozen=[];state.streamSourceText='';
-    state.turnReport=null;state.sourceMessage=mes;state.raw=text;state.streamText=text;state.richSource=richSnapshot(mes);state.spread=0;
+    state.frameOnly=false;state.turnReport=null;state.sourceMessage=mes;state.raw=text;state.streamText=text;state.richSource=richSnapshot(mes);state.spread=0;
     inheritAppearance(mes);
     state.root.hidden=false;state.root.classList.remove('lfr-show-tools');
     mes.classList.add('lfr-source-concealed');
