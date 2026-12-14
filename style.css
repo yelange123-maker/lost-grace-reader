@@ -546,3 +546,7 @@
   contain:paint;
 }
 #lfr-root .lfr-curl .lfr-flip-stationary::before {display:none}
+/* v0.4.5: sample text on a curved sheet. Keep the live book below it. */
+#lfr-root .lfr-curved-paper {display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#lfr-root .lfr-bake {position:absolute;inset:0;visibility:hidden}
+#lfr-root .lfr-bake > .lfr-page {position:absolute;left:0;top:0;width:50%;height:100%;transform:none}

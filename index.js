@@ -5,7 +5,7 @@
   if (window.__littleFishReaderLoaded) return;
   window.__littleFishReaderLoaded = true;
   const $ = (selector, root = document) => root.querySelector(selector);
-  const state = { root: null, raw: '', pages: [], spread: 0, font: 20, timer: 0, resize: null, observer: null, softCurl: true, curl: null, swiped: 0, tools: false, sourceMessage: null, richSource: null, richCardMap: new Map(), turning: false, flipLayer: null, flipTimer: null, streamTimer: null, streamBusy: false, streamText: '', streamFrozen: [], streamSourceText: '', streamLastCheck: 0, align: true, showPenguin: false, showPhone: false, excludedTags: ['thinking','think','visible-analysis','status_panel','status_collect','status_sex','Jiang_StatusBar','Shan_StatusBar','baisui_status','details'] };
+  const state = { root: null, raw: '', pages: [], spread: 0, font: 20, timer: 0, resize: null, observer: null, softCurl: true, curvedPaper: true, curl: null, swiped: 0, tools: false, sourceMessage: null, richSource: null, richCardMap: new Map(), turning: false, flipLayer: null, flipTimer: null, streamTimer: null, streamBusy: false, streamText: '', streamFrozen: [], streamSourceText: '', streamLastCheck: 0, align: true, showPenguin: false, showPhone: false, excludedTags: ['thinking','think','visible-analysis','status_panel','status_collect','status_sex','Jiang_StatusBar','Shan_StatusBar','baisui_status','details'] };
   const cssFont = () => state.root?.style.setProperty('--lfr-font', state.font + 'px');
   // Read the *rendered* message, respecting the original page's visibility rules.
   // This is intentionally text-first: rich HTML pagination remains a later milestone.
@@ -20,6 +20,7 @@
   try {
     const saved = JSON.parse(localStorage.getItem(settingKey) || '{}');
     if (Array.isArray(saved.excludedTags)) state.excludedTags = saved.excludedTags.filter(x => typeof x === 'string' && /^[\w-]+$/.test(x)).slice(0, 80);
+    if (typeof saved.curvedPaper === 'boolean') state.curvedPaper = saved.curvedPaper;
     if (typeof saved.softCurl === 'boolean') state.softCurl = saved.softCurl;
     if (typeof saved.align === 'boolean') state.align = saved.align;
     if (typeof saved.showPenguin === 'boolean') state.showPenguin = saved.showPenguin;
@@ -28,7 +29,7 @@
     else if (typeof saved.showPenguin === 'boolean') state.showPhone = saved.showPenguin;
   } catch (_) {}
   function saveSettings() {
-    try { localStorage.setItem(settingKey, JSON.stringify({ softCurl: state.softCurl, excludedTags: state.excludedTags, align: state.align, showPenguin: state.showPenguin, showPhone: state.showPhone })); } catch (_) {}
+    try { localStorage.setItem(settingKey, JSON.stringify({ softCurl: state.softCurl, curvedPaper: state.curvedPaper, excludedTags: state.excludedTags, align: state.align, showPenguin: state.showPenguin, showPhone: state.showPhone })); } catch (_) {}
   }
   function alignBook() {
     if (!state.root) return;
@@ -797,7 +798,7 @@
   }
   function buildOverlay() {
     const root = document.createElement('div'); root.id = 'lfr-root';
-    root.innerHTML = `<div class="lfr-backdrop"></div><section class="lfr-book" role="dialog" aria-modal="true" aria-label="小鱼阅读器"><div class="lfr-tools"><span class="lfr-title">小鱼阅读器 · v0.4.4</span><button data-action="smaller" title="缩小字号">A−</button><button data-action="larger" title="放大字号">A+</button><button data-action="close" title="退出阅读模式">退出 ✕</button><button data-action="settings" title="阅读设置">⚙</button></div><div class="lfr-settings" hidden><label><input type="checkbox" class="lfr-align-toggle" checked> 对齐酒馆聊天区域</label><label><input type="checkbox" class="lfr-curl-toggle"> 跟手卷页</label><label><input type="checkbox" class="lfr-penguin-toggle"> 显示弹幕</label><label><input type="checkbox" class="lfr-phone-toggle"> 显示手机聊天美化（短信、贴图、红包等）</label><button type="button" class="lfr-debug-toggle" data-action="toggle-debug" aria-pressed="false">Debug：关闭</button><label for="lfr-tags">清洗标签（每行一个标签名，不带尖括号）</label><textarea id="lfr-tags" spellcheck="false"></textarea><div class="lfr-settings-actions"><button data-action="save-settings">保存并重新排版</button><button data-action="cancel-settings">取消</button></div></div><div class="lfr-pages"><article class="lfr-page" data-page="left"></article><article class="lfr-page" data-page="right"></article><span class="lfr-num lfr-num-left"></span><span class="lfr-num lfr-num-right"></span><div class="lfr-notice" aria-live="polite"></div></div></section>`;
+    root.innerHTML = `<div class="lfr-backdrop"></div><section class="lfr-book" role="dialog" aria-modal="true" aria-label="小鱼阅读器"><div class="lfr-tools"><span class="lfr-title">小鱼阅读器 · v0.4.5</span><button data-action="smaller" title="缩小字号">A−</button><button data-action="larger" title="放大字号">A+</button><button data-action="close" title="退出阅读模式">退出 ✕</button><button data-action="settings" title="阅读设置">⚙</button></div><div class="lfr-settings" hidden><label><input type="checkbox" class="lfr-align-toggle" checked> 对齐酒馆聊天区域</label><label><input type="checkbox" class="lfr-curl-toggle"> 跟手卷页</label><label><input type="checkbox" class="lfr-paper-toggle"> 曲面卷页（实验）</label><label><input type="checkbox" class="lfr-penguin-toggle"> 显示弹幕</label><label><input type="checkbox" class="lfr-phone-toggle"> 显示手机聊天美化（短信、贴图、红包等）</label><button type="button" class="lfr-debug-toggle" data-action="toggle-debug" aria-pressed="false">Debug：关闭</button><label for="lfr-tags">清洗标签（每行一个标签名，不带尖括号）</label><textarea id="lfr-tags" spellcheck="false"></textarea><div class="lfr-settings-actions"><button data-action="save-settings">保存并重新排版</button><button data-action="cancel-settings">取消</button></div></div><div class="lfr-pages"><article class="lfr-page" data-page="left"></article><article class="lfr-page" data-page="right"></article><span class="lfr-num lfr-num-left"></span><span class="lfr-num lfr-num-right"></span><div class="lfr-notice" aria-live="polite"></div></div></section>`;
     document.body.append(root);
     state.root = root;
     cssFont();
@@ -837,6 +838,10 @@
         panel.hidden = !panel.hidden;
         if (!panel.hidden) {
           $('.lfr-curl-toggle', panel).checked = state.softCurl;
+          const paper=$('.lfr-paper-toggle',panel);
+          paper.checked=state.curvedPaper;
+          paper.disabled=!state.softCurl;
+          $('.lfr-curl-toggle',panel).onchange=e=>{paper.disabled=!e.target.checked;};
           $('.lfr-align-toggle', panel).checked = state.align;
           $('.lfr-penguin-toggle', panel).checked = state.showPenguin;
           $('.lfr-phone-toggle', panel).checked = state.showPhone;
@@ -848,6 +853,20 @@
       if (action === 'cancel-settings') { $('.lfr-settings', root).hidden = true; return; }
       if (action === 'save-settings') {
         const panel = $('.lfr-settings', root);
+        const nextPaper=$('.lfr-paper-toggle',panel).checked;
+        const paperOnly=nextPaper!==state.curvedPaper &&
+          state.softCurl===$('.lfr-curl-toggle',panel).checked &&
+          state.align===$('.lfr-align-toggle',panel).checked &&
+          state.showPenguin===$('.lfr-penguin-toggle',panel).checked &&
+          state.showPhone===$('.lfr-phone-toggle',panel).checked &&
+          $('#lfr-tags',panel).value===state.excludedTags.join('\n');
+        state.curvedPaper=nextPaper;
+        if(paperOnly){
+          saveSettings();panel.hidden=true;
+          if(state.curvedPaper)warmPaper();
+          else{clearTimeout(warmTimer);curlGPU?.clear();}
+          return;
+        }
         state.softCurl = $('.lfr-curl-toggle', panel).checked;
         $('.lfr-pages', root).classList.toggle('lfr-drag-pages', state.softCurl);
         state.align = $('.lfr-align-toggle', panel).checked;
@@ -923,6 +942,7 @@
     $('.lfr-num-left',state.root).textContent=state.pages.length?String(state.spread*2+1):'';
     $('.lfr-num-right',state.root).textContent=state.pages[state.spread*2+1]?String(state.spread*2+2):'';
     $('.lfr-notice',state.root).textContent='';
+    warmPaper();
   }
   // Streaming messages are edited in-place by SillyTavern. Poll the source, not
   // the reader overlay, so reader rendering never triggers recursive updates.
@@ -948,6 +968,7 @@
     if(state.streamTimer){clearInterval(state.streamTimer);state.streamTimer=null;}
   }
   function schedule() {
+    clearTimeout(warmTimer);curlGPU?.clear();
     clearFlip();
     if(state.timer) cancelAnimationFrame(state.timer);
     state.timer=requestAnimationFrame(()=>{state.timer=0;try{paginate();}catch(err){console.error('[Little Fish Reader]',err);if(state.root)$('.lfr-notice',state.root).textContent='排版失败：'+err.message;}});
@@ -956,6 +977,172 @@
   // Forward: old right page rotates right-to-left, with next left on its back.
   // Backward: old left page rotates left-to-right, with previous right on its back.
   // Curl surfaces are built once from the same snapshots as the click animation.
+  // Text-only pages can be baked once, then sampled on a cylindrical bend.
+  // Keep rich cards and unsupported typography on their original DOM path.
+  let curlGPU, warmTimer;
+  function warmPaper(){
+    clearTimeout(warmTimer);
+    if(!state.softCurl||!state.curvedPaper||curlGPU===null||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const warm=d=>{
+      if(state.turning||state.timer||state.root.hidden||curlGPU===null)return;
+      const pages=$('.lfr-pages',state.root);
+      if(getComputedStyle($('[data-page="right"]',pages)).display==='none')return;
+      const r=pages.getBoundingClientRect();
+      if(!r.width||!r.height)return;
+      turn(d,{d,w:r.width/2,h:r.height,preload:true});
+      if(d===1)warmTimer=setTimeout(()=>warm(-1),100);
+    };
+    warmTimer=setTimeout(()=>warm(1),180);
+  }
+  function createCurlGPU(){
+    const canvas=document.createElement('canvas');
+    canvas.className='lfr-curved-paper';
+    const gl=canvas.getContext('webgl',{alpha:true,depth:false,stencil:false,antialias:false,premultipliedAlpha:true});
+    if(!gl)return null;
+    canvas.addEventListener('webglcontextlost',()=>{
+      curlGPU=null;
+      if(state.curl?.gpu?.canvas===canvas)clearFlip();
+    });
+    const program=gl.createProgram();
+    function attach(type,source){
+      const shader=gl.createShader(type);
+      gl.shaderSource(shader,source);gl.compileShader(shader);
+      if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
+      gl.attachShader(program,shader);gl.deleteShader(shader);
+    }
+    attach(gl.VERTEX_SHADER,`attribute vec2 a;
+      varying highp vec2 uv;
+      void main(){uv=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}`);
+    attach(gl.FRAGMENT_SHADER,`precision highp float;
+      varying highp vec2 uv;
+      uniform sampler2D face,verso,under;
+      uniform vec4 book,fold;
+      bool inside(vec2 v){return min(v.x,v.y)>=0. && max(v.x,v.y)<=1.;}
+      void main(){
+        vec2 size=book.xy, pos=uv*size*vec2(2.,1.);
+        vec2 page=pos-vec2(book.z,0.);
+        vec2 n=fold.xy;
+        float r=fold.w;
+        // At the silhouette the paper tangent points toward the viewer.
+        // Invert the projected arc to find the original printed coordinate.
+        float z=dot(pos,n)-fold.z-.57079633*r;
+        float u=clamp(z/r,0.,1.);
+        float arc=z>=r?z+.57079633*r:r*asin(u);
+        float bias=.57079633*r;
+        vec2 src=(page-n*(z+bias+arc))/size;
+        if(z>=0. && inside(src)){
+          vec4 ink=texture2D(verso,vec2(1.-src.x,src.y));
+          vec3 paper=vec3(.106,.114,.13);
+          vec3 color=ink.rgb+paper*(1.-ink.a);
+          float gleam=exp(-18.*(u-.48)*(u-.48));
+          float edge=1.-smoothstep(0.,.35,u);
+          color=color*(1.-.46*edge)+vec3(.105*gleam);
+          gl_FragColor=vec4(color,1.);
+        }else if(z>=0.){
+          vec2 f=(page+n*(arc-bias-z))/size;
+          gl_FragColor=inside(f)?texture2D(face,f):vec4(0.);
+        }else{
+          vec2 f=page/size;
+          vec4 ink=inside(f)?texture2D(under,f):vec4(0.);
+          float shadow=inside(f)?.52*exp(z/(r*.85)):0.;
+          gl_FragColor=ink*(1.-shadow)+vec4(0.,0.,0.,shadow);
+        }
+      }`);
+    gl.linkProgram(program);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);
+    const a=gl.getAttribLocation(program,'a');
+    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+    const loc=name=>gl.getUniformLocation(program,name);
+    const book=loc('book'),fold=loc('fold');
+    ['face','verso','under'].forEach((name,i)=>gl.uniform1i(loc(name),i));
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+    const cache=new Map();
+    const clear=()=>{
+      for(const t of cache.values())gl.deleteTexture(t);
+      cache.clear();raster.width=1;raster.height=1;
+    };
+    const raster=document.createElement('canvas'),ctx=raster.getContext('2d',{willReadFrequently:true});
+    function bake(el,w,h,scale){
+      const bounds=el.getBoundingClientRect();
+      raster.width=Math.ceil(w*scale);raster.height=Math.ceil(h*scale);
+      ctx.scale(raster.width/w,raster.height/h);
+      const walk=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+      const range=document.createRange();
+      for(let node;node=walk.nextNode();){
+        if(!node.data.trim())continue;
+        const cs=getComputedStyle(node.parentElement);
+        ctx.font=cs.fontStyle+' '+cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;
+        ctx.fillStyle=cs.color;ctx.textBaseline='middle';
+        // Preserve browser line breaks, punctuation placement and justification.
+        let i=0;
+        for(const ch of node.data){
+          const start=i;i+=ch.length;
+          if(!ch.trim())continue;
+          range.setStart(node,start);range.setEnd(node,i);
+          const box=range.getBoundingClientRect();
+          if(box.width>0)ctx.fillText(ch,box.left-bounds.left,box.top-bounds.top+box.height/2);
+        }
+      }
+      const tex=gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);
+      for(const key of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,key,gl.CLAMP_TO_EDGE);
+      for(const key of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,key,gl.LINEAR);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,raster);
+      if(gl.getError()!==gl.NO_ERROR){gl.deleteTexture(tex);throw Error('Page upload failed');}
+      return tex;
+    }
+    function prepare(g,pages,indices){
+      const {w,h,d}=g;
+      const scale=Math.min(devicePixelRatio||1,2,Math.sqrt(2150000/(2*w*h)));
+      const width=Math.round(2*w*scale),height=Math.round(h*scale);
+      if(canvas.width!==width||canvas.height!==height){
+        clear();canvas.width=width;canvas.height=height;gl.viewport(0,0,width,height);
+      }
+      const textures=pages.map((page,i)=>{
+        const id=indices[i];
+        if(!cache.has(id))cache.set(id,bake(page,w,h,scale));
+        return cache.get(id);
+      });
+      for(const [id,t] of cache){
+        if(cache.size<=6)break;
+        if(!indices.includes(id)){cache.delete(id);gl.deleteTexture(t);}
+      }
+      textures.forEach((t,i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);});
+      gl.uniform4f(book,w,h,d>0?w:0,0);
+    }
+    function draw(nx,ny,k,r){
+      gl.uniform4f(fold,nx,ny,k,Math.max(.001,r));
+      gl.drawArrays(gl.TRIANGLES,0,3);
+    }
+    return {canvas,prepare,draw,clear};
+  }
+
+  function preparePaper(g,layer,front,back,stationary){
+    if(!state.curvedPaper||curlGPU===null)return false;
+    const pages=[front,back,stationary];
+    if(pages.some(el=>el.querySelector('img,svg,canvas,video,table,ul,ol,blockquote,.lfr-story-card,.elegant-slate-container,u,del,s,ruby')||
+      /[\u0300-\u036f\u0590-\u0fff\u200d\ufe0f]/.test(el.textContent)))return false;
+    const right=g.d>0?1:0,old=2*state.spread,next=old+2*g.d;
+    try{
+      if(curlGPU===undefined)curlGPU=createCurlGPU();
+      if(!curlGPU)return false;
+      const holder=document.createElement('div');
+      holder.className='lfr-bake';
+      holder.append(...pages);layer.replaceChildren(holder);
+      curlGPU.prepare(g,pages,[old+right,next+1-right,next+right]);
+      if(g.preload)return true;
+      g.gpu=curlGPU;
+      layer.replaceChildren(curlGPU.canvas);
+      return true;
+    }catch(err){
+      console.warn('[Little Fish Reader] Using DOM curl',err);
+      curlGPU?.clear();curlGPU=null;
+      return false;
+    }
+  }
   // Each window clips one side of the crease in its own coordinates.
   // The page inside counter-rotates, so only transforms change during a drag.
   function startCurl(g,layer,stationary,front,back) {
@@ -964,30 +1151,33 @@
     back.classList.remove('lfr-flip-face','lfr-flip-back');
     front.classList.add('lfr-curl-front');
     back.classList.add('lfr-curl-back');
-    const span=Math.ceil(Math.hypot(g.w,g.h))+2;
-    const windows=[stationary,front].map(page=>{
-      const mask=document.createElement('div');
-      mask.className='lfr-fold-window';
-      mask.style.width=span+'px';
-      mask.style.height=2*span+'px';
-      Object.assign(page.style,{left:'0',right:'auto',width:g.w+'px',height:g.h+'px'});
-      mask.append(page);
-      return mask;
-    });
-    Object.assign(back.style,{width:g.w+'px',height:g.h+'px'});
-    windows[1].append(back);
-    const shade=(page,name)=>{
-      const el=document.createElement('div');
-      el.className=name;
-      el.style.height=2*span+'px';
-      page.append(el);
-      return el;
-    };
-    const shadow=shade(stationary,'lfr-curl-shadow');
-    const sheen=shade(back,'lfr-curl-sheen');
-    layer.replaceChildren(...windows);
+    g.layer=layer;
+    if(!preparePaper(g,layer,front,back,stationary)){
+      const span=Math.ceil(Math.hypot(g.w,g.h))+2;
+      const windows=[stationary,front].map(page=>{
+        const mask=document.createElement('div');
+        mask.className='lfr-fold-window';
+        mask.style.width=span+'px';
+        mask.style.height=2*span+'px';
+        Object.assign(page.style,{left:'0',right:'auto',width:g.w+'px',height:g.h+'px'});
+        mask.append(page);
+        return mask;
+      });
+      Object.assign(back.style,{width:g.w+'px',height:g.h+'px'});
+      windows[1].append(back);
+      const shade=(page,name)=>{
+        const el=document.createElement('div');
+        el.className=name;
+        el.style.height=2*span+'px';
+        page.append(el);
+        return el;
+      };
+      const shadow=shade(stationary,'lfr-curl-shadow');
+      const sheen=shade(back,'lfr-curl-sheen');
+      layer.replaceChildren(...windows);
+      Object.assign(g,{layer,stationary,front,back,shadow,sheen,windows,span});
+    }
     layer.setAttribute('aria-hidden','true');
-    Object.assign(g,{layer,stationary,front,back,shadow,sheen,windows,span});
     const {w,h}=g;
     g.drawP=g.p;
     g.drawTilt=g.slant;
@@ -1002,8 +1192,8 @@
       g.lastPaint=now;
       const dp=g.p-g.drawP,da=g.slant-g.drawTilt;
       const speed=Math.abs(dp)*w/dt;
-      g.drawP+=dp*(-Math.expm1(-dt/(13+13/(1+speed*3))));
-      g.drawTilt+=da*(-Math.expm1(-dt/34));
+      g.drawP+=dp*(-Math.expm1(-dt/(10+10/(1+speed*3))));
+      g.drawTilt+=da*(-Math.expm1(-dt/22));
       const moving=Math.abs(g.drawP-g.p)*w+Math.abs(g.drawTilt-g.slant)*h>.15;
       if(!moving){g.drawP=g.p;g.drawTilt=g.slant;}
       drawCurl(g,g.drawP,g.drawTilt);
@@ -1023,13 +1213,17 @@
     // Rotate about the middle of the fold. At the edges allow the fold
     // to enter from a corner but never pass the binding. No pivot change
     // at zero tilt, where even tiny reversals used to move the entire page.
-    const tilt=slant*(1-p**4);
+    const tilt=slant*(1-p**6);
     const nx=-d/Math.hypot(1,tilt),ny=tilt*Math.abs(nx);
     const outer=d>0?2*w:0,offset=d>0?w:0,base=offset+w;
     const room=w*(1-p);
     const reach=Math.abs(tilt)*h/2;
     const center=w*p-reach+room*Math.tanh(reach*(1-(1-p)**6)/Math.max(1,room));
     const k=nx*(outer-d*center)+ny*h/2;
+    if(g.gpu){
+      g.gpu.draw(nx,ny,k,Math.min(48,.103*w)*lift);
+      return;
+    }
     // n is the inward normal, t=(-ny,nx) runs along the crease.
     const q=-ny*(offset+w/2)+nx*h/2-span;
     const x=nx*k-ny*q,y=ny*k+nx*q;
@@ -1094,7 +1288,7 @@
         if(ay>=12 && ay>ax*1.6){
           state.swiped=Date.now();pending=null;return;
         }
-        if(ax<8 || ax<ay)return;
+        if(ax<8 || ax<ay*.68)return;
         if(selected()||state.turning||state.timer){pending=null;return;}
         g.d=dx<0?1:-1;
         state.swiped=Date.now();
@@ -1113,8 +1307,9 @@
         g.steer=Math.sign(bias)*Math.min(.13*bias*bias,.35*(1-Math.abs(bias)));
       }
       g.steer=Math.max(-.85,Math.min(.85,g.steer+(dy-g.dy)/g.h));
-      const angle=1.02*g.steer+2.4*g.steer**3;
-      g.slant=Math.tan(.97*Math.tanh(angle/.97));
+      const amount=Math.abs(g.steer);
+      const angle=g.steer*(1.05+1.72*amount*amount/(.0225+amount*amount));
+      g.slant=Math.tan(1.08*Math.tanh(angle/1.08));
       g.dy=dy;
       g.distance=-dx*g.d;
       g.peak=Math.max(g.peak,g.distance);
@@ -1201,6 +1396,7 @@
     const pages=$('.lfr-pages',state.root);
     const left=$('[data-page="left"]',pages),right=$('[data-page="right"]',pages);
     if(getComputedStyle(right).display==='none'||window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+      if(gesture?.preload)return;
       state.spread=next;render();return;
     }
     // Prepare the destination offscreen without replacing the live text twice.
@@ -1229,6 +1425,14 @@
     addNumber(front,numberFor(oldSpread,direction>0?'right':'left'));
     addNumber(back,numberFor(next,direction>0?'left':'right'));
     sheet.append(front,back);layer.append(stationary,sheet);pages.append(layer);
+    if(gesture?.preload){
+      try{
+        front.className='lfr-page'+(front.classList.contains('lfr-rich-page')?' lfr-rich-page':'');
+        back.className='lfr-page'+(back.classList.contains('lfr-rich-page')?' lfr-rich-page':'');
+        preparePaper(gesture,layer,front,back,stationary);
+      }finally{layer.remove();}
+      return;
+    }
     // Temporary labels reveal which DOM surface contributes to a ghost.
     layer.setAttribute('data-debug-layer','临时图层');
     stationary.setAttribute('data-debug-layer','静止副本');
@@ -1280,7 +1484,7 @@
     $('.lfr-settings', state.root).hidden = true;
     alignBook(); schedule();startStream();
   }
-  function closeReader() {stopStream();clearFlip();restoreSourceMessage();if(state.root){state.root.hidden=true;state.root.classList.remove('lfr-show-tools');}state.sourceMessage=null;state.richSource=null;}
+  function closeReader() {clearTimeout(warmTimer);curlGPU?.clear();stopStream();clearFlip();restoreSourceMessage();if(state.root){state.root.hidden=true;state.root.classList.remove('lfr-show-tools');}state.sourceMessage=null;state.richSource=null;}
   window.addEventListener('resize', () => { if (state.root && !state.root.hidden) { state.streamFrozen=[];state.streamSourceText='';alignBook(); schedule(); } });
   document.addEventListener('keydown',e=>{
     if(!state.root||state.root.hidden)return;
