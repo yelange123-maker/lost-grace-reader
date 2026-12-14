@@ -559,3 +559,10 @@
 #lfr-root .lfr-speed summary {cursor:pointer}
 #lfr-root .lfr-report {white-space:pre-line;user-select:text;-webkit-user-select:text;padding:5px 0}
 #lfr-root .lfr-settings {max-height:calc(100% - 88px);overflow-y:auto}
+
+/* Settings only: keep the original controls and saved preferences intact. */
+#lfr-root .lfr-settings label:has(> .lfr-curl-toggle),
+#lfr-root .lfr-settings label:has(> .lfr-paper-toggle),
+#lfr-root:not(.lfr-debug-enabled) .lfr-settings .lfr-speed {
+  display: none !important;
+}
