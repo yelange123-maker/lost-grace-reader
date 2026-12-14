@@ -797,7 +797,7 @@
   }
   function buildOverlay() {
     const root = document.createElement('div'); root.id = 'lfr-root';
-    root.innerHTML = `<div class="lfr-backdrop"></div><section class="lfr-book" role="dialog" aria-modal="true" aria-label="小鱼阅读器"><div class="lfr-tools"><span class="lfr-title">小鱼阅读器 · v0.4.1</span><button data-action="smaller" title="缩小字号">A−</button><button data-action="larger" title="放大字号">A+</button><button data-action="close" title="退出阅读模式">退出 ✕</button><button data-action="settings" title="阅读设置">⚙</button></div><div class="lfr-settings" hidden><label><input type="checkbox" class="lfr-align-toggle" checked> 对齐酒馆聊天区域</label><label><input type="checkbox" class="lfr-curl-toggle"> 跟手卷页</label><label><input type="checkbox" class="lfr-penguin-toggle"> 显示弹幕</label><label><input type="checkbox" class="lfr-phone-toggle"> 显示手机聊天美化（短信、贴图、红包等）</label><button type="button" class="lfr-debug-toggle" data-action="toggle-debug" aria-pressed="false">Debug：关闭</button><label for="lfr-tags">清洗标签（每行一个标签名，不带尖括号）</label><textarea id="lfr-tags" spellcheck="false"></textarea><div class="lfr-settings-actions"><button data-action="save-settings">保存并重新排版</button><button data-action="cancel-settings">取消</button></div></div><div class="lfr-pages"><article class="lfr-page" data-page="left"></article><article class="lfr-page" data-page="right"></article><span class="lfr-num lfr-num-left"></span><span class="lfr-num lfr-num-right"></span><div class="lfr-notice" aria-live="polite"></div></div></section>`;
+    root.innerHTML = `<div class="lfr-backdrop"></div><section class="lfr-book" role="dialog" aria-modal="true" aria-label="小鱼阅读器"><div class="lfr-tools"><span class="lfr-title">小鱼阅读器 · v0.4.2</span><button data-action="smaller" title="缩小字号">A−</button><button data-action="larger" title="放大字号">A+</button><button data-action="close" title="退出阅读模式">退出 ✕</button><button data-action="settings" title="阅读设置">⚙</button></div><div class="lfr-settings" hidden><label><input type="checkbox" class="lfr-align-toggle" checked> 对齐酒馆聊天区域</label><label><input type="checkbox" class="lfr-curl-toggle"> 跟手卷页</label><label><input type="checkbox" class="lfr-penguin-toggle"> 显示弹幕</label><label><input type="checkbox" class="lfr-phone-toggle"> 显示手机聊天美化（短信、贴图、红包等）</label><button type="button" class="lfr-debug-toggle" data-action="toggle-debug" aria-pressed="false">Debug：关闭</button><label for="lfr-tags">清洗标签（每行一个标签名，不带尖括号）</label><textarea id="lfr-tags" spellcheck="false"></textarea><div class="lfr-settings-actions"><button data-action="save-settings">保存并重新排版</button><button data-action="cancel-settings">取消</button></div></div><div class="lfr-pages"><article class="lfr-page" data-page="left"></article><article class="lfr-page" data-page="right"></article><span class="lfr-num lfr-num-left"></span><span class="lfr-num lfr-num-right"></span><div class="lfr-notice" aria-live="polite"></div></div></section>`;
     document.body.append(root);
     state.root = root;
     cssFont();
@@ -909,14 +909,17 @@
     state.spread=Math.min(state.spread,Math.max(0,Math.ceil(state.pages.length/2)-1));
     render();
   }
+  function fillSpread(left,right,spread) {
+    if(state.richSource){
+      const positions=textPositions(state.richSource);
+      for(const [el,page] of [[left,state.pages[spread*2]],[right,state.pages[spread*2+1]]])
+        el.replaceChildren(page?rangeSlice(state.richSource,positions,page[0],page[1]):document.createDocumentFragment());
+    } else {left.textContent=state.pages[spread*2]||'';right.textContent=state.pages[spread*2+1]||'';}
+  }
   function render() {
     if(!state.root)return;
     const left=$('[data-page="left"]',state.root),right=$('[data-page="right"]',state.root);
-    if(state.richSource){
-      const positions=textPositions(state.richSource);
-      for(const [el,page] of [[left,state.pages[state.spread*2]],[right,state.pages[state.spread*2+1]]])
-        el.replaceChildren(page?rangeSlice(state.richSource,positions,page[0],page[1]):document.createDocumentFragment());
-    } else {left.textContent=state.pages[state.spread*2]||'';right.textContent=state.pages[state.spread*2+1]||'';}
+    fillSpread(left,right,state.spread);
     $('.lfr-num-left',state.root).textContent=state.pages.length?String(state.spread*2+1):'';
     $('.lfr-num-right',state.root).textContent=state.pages[state.spread*2+1]?String(state.spread*2+2):'';
     $('.lfr-notice',state.root).textContent='';
@@ -1054,12 +1057,19 @@
     document.addEventListener('visibilitychange',()=>{if(document.hidden)abort();});
     pages.addEventListener('pointerdown',e=>{
       if(!e.isPrimary){abort();return;}
-      if(e.button!==0||state.turning||state.timer||!$('.lfr-settings',state.root).hidden||
+      if(e.button!==0||state.timer||!$('.lfr-settings',state.root).hidden||
         e.target.closest('a[href],button,input,textarea,select,video,audio')||
         e.target.isContentEditable||selected())return;
+      // Settle a released gesture or tap before recording the next pointer.
+      // Capture on the persistent container before render replaces the text.
+      if(state.finishFlip){
+        try{pages.setPointerCapture(e.pointerId);}catch{}
+        state.finishFlip();
+      }
+      if(state.turning)return;
       const r=pages.getBoundingClientRect();
       pending={id:e.pointerId,x:e.clientX,y:e.clientY,y0:e.clientY-r.top,w:r.width/2,h:r.height,
-        localX:e.clientX-r.left,time:e.timeStamp,p:0,dy:0};
+        localX:e.clientX-r.left,time:e.timeStamp,peak:0,p:0,dy:0};
       state.swiped=0;
     });
     function move(e) {
@@ -1084,6 +1094,7 @@
       }
       g.dy=dy;
       g.distance=-dx*g.d;
+      g.peak=Math.max(g.peak,g.distance);
       g.p=clamp(g.distance/g.travel);
       if(g.simple||g.blocked)return;
       if(!g.layer){
@@ -1101,7 +1112,8 @@
     pages.addEventListener('pointerup',e=>{
       const g=pending;
       if(!g||g.id!==e.pointerId)return;
-      if(g.d)move(e);
+      move(e);
+      if(pending!==g)return;
       pending=null;
       if(!g.d){
         // Mobile browsers may suppress the first synthetic click after a swipe.
@@ -1116,16 +1128,25 @@
       if(g.simple){if(g.distance>65)turn(g.d);return;}
       if(state.curl!==g)return;
       cancelAnimationFrame(g.frame);
-      const done=g.p>.5;
+      // Average speed includes any pause before release. A deliberate pull
+      // back cancels the flick shortcut even if the initial motion was fast.
+      const elapsed=Math.max(1,e.timeStamp-g.time);
+      const flick=elapsed<=220 && g.distance>=24 && g.distance/elapsed>=.5 &&
+        g.peak-g.distance<=8 && g.distance>Math.abs(g.dy);
+      const done=g.p>.5 || flick;
+      state.finishFlip=()=>{
+        if(state.curl!==g)return;
+        try{if(done){state.spread+=g.d;render();}}finally{clearFlip();}
+      };
       const from=g.p, target=done?1:0, y=g.dy, start=performance.now();
-      const duration=140+240*Math.abs(target-from);
+      const duration=100+140*Math.abs(target-from);
       const settle=now=>{
         if(state.curl!==g)return;
         const t=clamp((now-start)/duration), f=1-(1-t)**3;
         g.p=from+(target-from)*f;
         g.dy=y*(1-f);
         if(t<1){drawCurl(g);g.frame=requestAnimationFrame(settle);return;}
-        try{if(done){state.spread+=g.d;render();}}finally{clearFlip();}
+        state.finishFlip();
       };
       g.frame=requestAnimationFrame(settle);
     });
@@ -1146,6 +1167,7 @@
   }
 
   function clearFlip() {
+    state.finishFlip=null;
     state.releaseCurl?.();
     if (state.flipTimer) { clearTimeout(state.flipTimer); state.flipTimer = null; }
     state.flipLayer?.remove(); state.flipLayer = null;
@@ -1161,12 +1183,9 @@
     if(getComputedStyle(right).display==='none'||window.matchMedia('(prefers-reduced-motion: reduce)').matches){
       state.spread=next;render();return;
     }
-    // Snapshot both spreads without leaving the destination in the live DOM.
-    // Keeping the original spread visible is essential for translucent paper.
-    const oldLeft=left.cloneNode(true),oldRight=right.cloneNode(true);
-    state.spread=next;render();
-    const newLeft=left.cloneNode(true),newRight=right.cloneNode(true);
-    state.spread=oldSpread;render();
+    // Prepare the destination offscreen without replacing the live text twice.
+    const newLeft=left.cloneNode(false),newRight=right.cloneNode(false);
+    fillSpread(newLeft,newRight,next);
     const layer=document.createElement('div');layer.className='lfr-flip-layer';
     const stationary=document.createElement('div');stationary.className='lfr-flip-stationary';
     const sheet=document.createElement('div');sheet.className='lfr-flip-sheet '+(direction>0?'lfr-flip-forward':'lfr-flip-backward');
@@ -1182,7 +1201,7 @@
     // laid over prematurely rendered destination content.
     cloneInto(stationary,direction>0?newRight:newLeft);
     stationary.classList.add(direction>0?'lfr-stationary-right':'lfr-stationary-left');
-    cloneInto(front,direction>0?oldRight:oldLeft);
+    cloneInto(front,direction>0?right:left);
     cloneInto(back,direction>0?newLeft:newRight);
     const numberFor=(spread,side)=>{const index=spread*2+(side==='right'?1:0);return state.pages[index]?String(index+1):'';};
     const addNumber=(el,value)=>{if(!value)return;const num=document.createElement('div');num.className='lfr-flip-number';num.textContent=value;el.append(num);};
@@ -1210,6 +1229,7 @@
       render();
       clearFlip();
     };
+    state.finishFlip=finish;
     sheet.addEventListener('transitionend',e=>{
       if(e.target===sheet&&e.propertyName==='transform')finish();
     });
