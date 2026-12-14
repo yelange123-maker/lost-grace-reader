@@ -510,3 +510,16 @@
   padding:0!important;
   flex:none!important;
 }
+
+/* v0.4.0 • interactive curl */
+#lfr-root .lfr-pages {touch-action:pan-y pinch-zoom}
+#lfr-root .lfr-curl {transform-style:flat;z-index:13;overflow:hidden}
+#lfr-root .lfr-curl-front,#lfr-root .lfr-curl-back,#lfr-root .lfr-curl-shadow {
+  position:absolute;top:0;left:0;width:50%;height:100%;transform-origin:0 0;
+  pointer-events:none;overflow:hidden;
+}
+#lfr-root .lfr-curl-back {background-color:#1b1d21;will-change:transform}
+#lfr-root .lfr-curl-front {background:transparent}
+#lfr-root .lfr-curl .lfr-flip-stationary {z-index:auto}
+#lfr-root[data-lfr-debug="sheet"] .lfr-curl :is(.lfr-curl-front,.lfr-curl-back,.lfr-curl-shadow) {visibility:hidden}
+#lfr-root[data-lfr-debug="opaque"] .lfr-curl-front {background:#17191c}
