@@ -799,7 +799,7 @@
   }
   function buildOverlay() {
     const root = document.createElement('div'); root.id = 'lfr-root';
-    root.innerHTML = `<div class="lfr-backdrop"></div><section class="lfr-book" role="dialog" aria-modal="true" aria-label="小鱼阅读器"><div class="lfr-tools"><span class="lfr-title">小鱼阅读器 · v0.5.0</span><button data-action="smaller" title="缩小字号">A−</button><button data-action="larger" title="放大字号">A+</button><button data-action="close" title="退出阅读模式">退出 ✕</button><button data-action="settings" title="阅读设置">⚙</button></div><div class="lfr-settings" hidden><label><input type="checkbox" class="lfr-align-toggle" checked> 对齐酒馆聊天区域</label><label><input type="checkbox" class="lfr-curl-toggle"> 跟手卷页</label><label><input type="checkbox" class="lfr-paper-toggle"> 曲面卷页（实验）</label><label><input type="checkbox" class="lfr-penguin-toggle"> 显示弹幕</label><label><input type="checkbox" class="lfr-phone-toggle"> 显示手机聊天美化（短信、贴图、红包等）</label><details class="lfr-speed"><summary>翻页诊断</summary><div class="lfr-report"></div><button type="button" data-action="compare-motion">对比 v0.4.9</button><button type="button" data-action="motion-mode">本次改用逐帧模式</button></details><button type="button" class="lfr-debug-toggle" data-action="toggle-debug" aria-pressed="false">Debug：关闭</button><label for="lfr-tags">清洗标签（每行一个标签名，不带尖括号）</label><textarea id="lfr-tags" spellcheck="false"></textarea><div class="lfr-settings-actions"><button data-action="save-settings">保存并重新排版</button><button data-action="cancel-settings">取消</button></div></div><div class="lfr-pages"><article class="lfr-page" data-page="left"></article><article class="lfr-page" data-page="right"></article><span class="lfr-num lfr-num-left"></span><span class="lfr-num lfr-num-right"></span><div class="lfr-notice" aria-live="polite"></div></div></section>`;
+    root.innerHTML = `<div class="lfr-backdrop"></div><section class="lfr-book" role="dialog" aria-modal="true" aria-label="小鱼阅读器"><div class="lfr-tools"><span class="lfr-title">小鱼阅读器 · v0.5.1</span><button data-action="smaller" title="缩小字号">A−</button><button data-action="larger" title="放大字号">A+</button><button data-action="close" title="退出阅读模式">退出 ✕</button><button data-action="settings" title="阅读设置">⚙</button></div><div class="lfr-settings" hidden><label><input type="checkbox" class="lfr-align-toggle" checked> 对齐酒馆聊天区域</label><label><input type="checkbox" class="lfr-curl-toggle"> 跟手卷页</label><label><input type="checkbox" class="lfr-paper-toggle"> 曲面卷页（实验）</label><label><input type="checkbox" class="lfr-penguin-toggle"> 显示弹幕</label><label><input type="checkbox" class="lfr-phone-toggle"> 显示手机聊天美化（短信、贴图、红包等）</label><details class="lfr-speed"><summary>翻页诊断</summary><div class="lfr-report"></div><button type="button" data-action="compare-motion">对比 v0.5.0</button><button type="button" data-action="motion-mode">本次改用逐帧模式</button></details><button type="button" class="lfr-debug-toggle" data-action="toggle-debug" aria-pressed="false">Debug：关闭</button><label for="lfr-tags">清洗标签（每行一个标签名，不带尖括号）</label><textarea id="lfr-tags" spellcheck="false"></textarea><div class="lfr-settings-actions"><button data-action="save-settings">保存并重新排版</button><button data-action="cancel-settings">取消</button></div></div><div class="lfr-pages"><article class="lfr-page" data-page="left"></article><article class="lfr-page" data-page="right"></article><span class="lfr-num lfr-num-left"></span><span class="lfr-num lfr-num-right"></span><div class="lfr-notice" aria-live="polite"></div></div></section>`;
     document.body.append(root);
     state.root = root;
     cssFont();
@@ -823,11 +823,11 @@
       if (action === 'close') return closeReader();
       if(action==='compare-motion'||action==='motion-mode'){
         if(action==='compare-motion'){
-          state.shortPath=!state.shortPath;
+          state.classicPath=!state.classicPath;
           state.frameOnly=false;
         }else{
           state.frameOnly=!state.frameOnly;
-          state.shortPath=false;
+          state.classicPath=false;
         }
         $('.lfr-settings',root).hidden=true;
         root.classList.remove('lfr-show-tools');
@@ -854,7 +854,7 @@
           mode.hidden=state.curvedPaper||!state.softCurl||!window.KeyframeEffect;
           const compare=$('[data-action="compare-motion"]',panel);
           compare.hidden=mode.hidden;
-          compare.textContent=state.shortPath?'恢复 v0.5.0':'对比 v0.4.9';
+          compare.textContent=state.classicPath?'恢复 v0.5.1':'对比 v0.5.0';
           mode.textContent=state.frameOnly?'恢复同步补间':'本次改用逐帧模式';
           $('.lfr-report',panel).textContent=state.turnReport||'请先连续拖动纸页约一秒再松手。';
           $('.lfr-curl-toggle', panel).checked = state.softCurl;
@@ -1201,6 +1201,31 @@
     Object.assign(g,{windows,span,stationary:surfaces[0],front:surfaces[1],back:surfaces[2],shadow,sheen,isolated:true});
   }
 
+  // Compare idle and moving intervals on the same document timeline.
+  // Sample once per opening, not throughout a reading session.
+  function pauseSummary(pauses){
+    if(pauses.length<3)return pauses.length+' 次长间隔';
+    const deltas=pauses.slice(1).map((v,i)=>v[1]-pauses[i][1]).sort((a,b)=>a-b);
+    return pauses.length+' 次长间隔，间距中位 '+Math.round(deltas[deltas.length>>1])+' ms';
+  }
+  function sampleIdle(){
+    cancelAnimationFrame(state.idleFrame);
+    state.idleReport='';
+    let begin=0,last=0;
+    const pauses=[];
+    const tick=()=>{
+      if(state.root.hidden||document.hidden||state.turning)return;
+      const now=performance.now();
+      if(!begin)begin=last=now;
+      if(now-last>50)pauses.push([last,now]);
+      last=now;
+      const elapsed=now-begin;
+      if(elapsed>=800)state.idleReport='静置 '+(elapsed/1000).toFixed(1)+' 秒 · '+pauseSummary(pauses);
+      if(elapsed<2500)state.idleFrame=requestAnimationFrame(tick);
+    };
+    state.idleFrame=requestAnimationFrame(tick);
+  }
+
   function recordTurn(g){
     const stats=g.stats;
     if(!stats||!stats.gaps.length)return;
@@ -1211,12 +1236,14 @@
     };
     const overlap=stats.framePauses.filter(([a,b])=>stats.touchPauses.some(([x,y])=>Math.min(b,y)-Math.max(a,x)>25)).length;
     const lines=[
-      (g.gpu?'曲面':g.native?(g.shortPath?'同步补间 84 ms':'同步补间 144 ms'):g.isolated?'独立图层':'普通图层')+' · 拖动 '+Math.round(performance.now()-stats.start)+' ms',
+      (g.gpu?'曲面':g.native?(g.classicPath?'v0.5.0 补间':'匀速补间'):g.isolated?'独立图层':'普通图层')+' · 拖动 '+Math.round(performance.now()-stats.start)+' ms',
       '触摸间隔　'+describe(stats.inputs),
       '绘制回调　'+describe(stats.gaps),
       '首帧准备　'+Math.round(stats.setup)+' ms　超过 50 ms 的回调间隔 '+stats.gaps.filter(t=>t>50).length+' 次'
     ];
     lines.push('触摸与绘制长间隔重叠 '+overlap+' 次 · 更新动画最长 '+stats.cost.toFixed(1)+' ms');
+    if(state.idleReport)lines.push(state.idleReport);
+    if(stats.framePauses.length>=3)lines.push('拖动 · '+pauseSummary(stats.framePauses));
     if(g.native&&stats.activeGaps)lines.push('补间时长覆盖 '+stats.bridged+' / '+stats.activeGaps+' 次移动中的长间隔（估算）');
     if(stats.gaps.length<8)lines.push('采样较少，建议连续拖动一秒。');
     else if(stats.gaps.some(t=>t>50))lines.push('绘制回调存在长间隔。');
@@ -1264,7 +1291,7 @@
     // One clock for the entire fold. Never restart a CSS transition on
     // individual layers: the clipping and inverse transforms must agree.
     if(!g.gpu)g.parts=[...g.windows,g.stationary,g.front,g.back,g.shadow,g.sheen];
-    g.shortPath=!!state.shortPath;
+    g.classicPath=!!state.classicPath;
     g.native=!state.frameOnly&&g.isolated&&window.KeyframeEffect&&window.Animation&&
       KeyframeEffect.prototype.setKeyframes&&document.timeline?.currentTime!=null;
     g.drawP=g.p;
@@ -1272,6 +1299,7 @@
     drawCurl(g,g.p,g.slant);
     const clock=performance.now();
     g.stats={start:g.started,setup:clock-g.started,last:clock,input:g.started,inputs:[],gaps:[],touchPauses:[],framePauses:[],cost:0,bridged:0,activeGaps:0};
+    g.motion={at:document.timeline.currentTime,p:g.p,rate:0,steady:0,until:0};
     g.paintedAt=clock;
     g.follow=()=>{
       if(state.curl!==g||g.released)return;
@@ -1282,6 +1310,7 @@
       stats.last=now;
       if(g.native){
         const path=g.path,clock=document.timeline.currentTime;
+        if(stalled)g.motion.until=clock+600;
         // Check the path that was already in flight before the callback
         // gap, independently of whether a new pointer event has arrived.
         if(stalled&&path&&path.moving&&g.lastTick<path.start+path.duration){
@@ -1290,7 +1319,7 @@
         }
         g.lastTick=clock;
         if(!path||path.p!==g.p||path.slant!==g.slant){
-          if(!path||clock-path.start>=23)planPath(g,g.p,g.slant,g.shortPath?84:144);
+          if(!path||clock-path.start>=23)planPath(g,g.p,g.slant,144);
         }
         if(g.native){
           g.frame=requestAnimationFrame(g.follow);
@@ -1335,19 +1364,41 @@
   // reported touch. After a stall, distribute the jump over several frames.
   const followCurve=[0,.65,.80,.915,1];
   const resumeCurve=[0,.38,.69,.89,1];
+  // A front-loaded curve slows almost to rest in every long callback gap.
+  // For sustained drags with gaps, spread the same distance more uniformly.
+  // Drop the extra smoothing on reversals, quick flicks and after a rest.
+  const coastCurve=[0,.30,.60,.90,1];
+  function coastWeight(g,start,p){
+    const m=g.motion,dt=start-m.at,dp=(p-m.p)*g.w;
+    m.at=start;m.p=p;
+    if(dt<=0||dt>190||Math.abs(dp)<.15){
+      m.steady=0;m.rate=0;return 0;
+    }
+    const rate=dp/dt;
+    if(m.rate*rate<=0)m.steady=0;
+    else m.steady=Math.min(160,m.steady+dt);
+    m.rate=rate;
+    if(start>m.until)return 0;
+    const slow=Math.max(0,Math.min(1,(1.2-Math.abs(rate)*500/g.w)/.7));
+    return slow*Math.min(1,m.steady/90);
+  }
   function planPath(g,p,slant,duration,release=false){
     const start=document.timeline.currentTime;
     if(start==null)return false;
     samplePath(g,start);
     const from=g.pose,points=[from];
-    const count=release?16:g.shortPath?3:4;
+    const count=release?16:4;
+    const coast=release||g.classicPath?0:coastWeight(g,start,p);
     const elapsed=g.path?start-g.path.start:0;
     const jump=Math.abs(p-from[0])*g.w+Math.abs(slant-from[1])*g.h*.5;
     const recovery=elapsed>55?Math.max(0,Math.min(1,(jump-12)/48)):0;
     for(let i=1;i<=count;i++){
       const t=i/count;
-      const f=release?t*(1+t-t*t):g.shortPath?1-(1-t)**2:
-        followCurve[i]+recovery*(resumeCurve[i]-followCurve[i]);
+      let f=t*(1+t-t*t);
+      if(!release){
+        const base=followCurve[i]+recovery*(resumeCurve[i]-followCurve[i]);
+        f=base+coast*(coastCurve[i]-base);
+      }
       points.push(foldPose(g,from[0]+(p-from[0])*f,from[1]+(slant-from[1])*f));
     }
     const transforms=points.map(pt=>pageTransforms(g,pt));
@@ -1679,14 +1730,14 @@
     if(!text)return;
     if(!state.root)buildOverlay();
     clearFlip();stopStream();restoreSourceMessage();state.streamFrozen=[];state.streamSourceText='';
-    state.frameOnly=false;state.shortPath=false;state.turnReport=null;state.sourceMessage=mes;state.raw=text;state.streamText=text;state.richSource=richSnapshot(mes);state.spread=0;
+    state.frameOnly=false;state.classicPath=false;state.turnReport=null;state.sourceMessage=mes;state.raw=text;state.streamText=text;state.richSource=richSnapshot(mes);state.spread=0;
     inheritAppearance(mes);
     state.root.hidden=false;state.root.classList.remove('lfr-show-tools');
     mes.classList.add('lfr-source-concealed');
     $('.lfr-settings', state.root).hidden = true;
-    alignBook(); schedule();startStream();
+    alignBook(); schedule();startStream();sampleIdle();
   }
-  function closeReader() {clearTimeout(warmTimer);readySheets.clear();curlGPU?.clear();stopStream();clearFlip();restoreSourceMessage();if(state.root){state.root.hidden=true;state.root.classList.remove('lfr-show-tools');}state.sourceMessage=null;state.richSource=null;}
+  function closeReader() {cancelAnimationFrame(state.idleFrame);clearTimeout(warmTimer);readySheets.clear();curlGPU?.clear();stopStream();clearFlip();restoreSourceMessage();if(state.root){state.root.hidden=true;state.root.classList.remove('lfr-show-tools');}state.sourceMessage=null;state.richSource=null;}
   window.addEventListener('resize', () => { if (state.root && !state.root.hidden) { state.streamFrozen=[];state.streamSourceText='';alignBook(); schedule(); } });
   document.addEventListener('keydown',e=>{
     if(!state.root||state.root.hidden)return;
