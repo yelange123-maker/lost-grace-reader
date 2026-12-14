@@ -798,7 +798,7 @@
   }
   function buildOverlay() {
     const root = document.createElement('div'); root.id = 'lfr-root';
-    root.innerHTML = `<div class="lfr-backdrop"></div><section class="lfr-book" role="dialog" aria-modal="true" aria-label="小鱼阅读器"><div class="lfr-tools"><span class="lfr-title">小鱼阅读器 · v0.4.6</span><button data-action="smaller" title="缩小字号">A−</button><button data-action="larger" title="放大字号">A+</button><button data-action="close" title="退出阅读模式">退出 ✕</button><button data-action="settings" title="阅读设置">⚙</button></div><div class="lfr-settings" hidden><label><input type="checkbox" class="lfr-align-toggle" checked> 对齐酒馆聊天区域</label><label><input type="checkbox" class="lfr-curl-toggle"> 跟手卷页</label><label><input type="checkbox" class="lfr-paper-toggle"> 曲面卷页（实验）</label><label><input type="checkbox" class="lfr-penguin-toggle"> 显示弹幕</label><label><input type="checkbox" class="lfr-phone-toggle"> 显示手机聊天美化（短信、贴图、红包等）</label><button type="button" class="lfr-debug-toggle" data-action="toggle-debug" aria-pressed="false">Debug：关闭</button><label for="lfr-tags">清洗标签（每行一个标签名，不带尖括号）</label><textarea id="lfr-tags" spellcheck="false"></textarea><div class="lfr-settings-actions"><button data-action="save-settings">保存并重新排版</button><button data-action="cancel-settings">取消</button></div></div><div class="lfr-pages"><article class="lfr-page" data-page="left"></article><article class="lfr-page" data-page="right"></article><span class="lfr-num lfr-num-left"></span><span class="lfr-num lfr-num-right"></span><div class="lfr-notice" aria-live="polite"></div></div></section>`;
+    root.innerHTML = `<div class="lfr-backdrop"></div><section class="lfr-book" role="dialog" aria-modal="true" aria-label="小鱼阅读器"><div class="lfr-tools"><span class="lfr-title">小鱼阅读器 · v0.4.7</span><button data-action="smaller" title="缩小字号">A−</button><button data-action="larger" title="放大字号">A+</button><button data-action="close" title="退出阅读模式">退出 ✕</button><button data-action="settings" title="阅读设置">⚙</button></div><div class="lfr-settings" hidden><label><input type="checkbox" class="lfr-align-toggle" checked> 对齐酒馆聊天区域</label><label><input type="checkbox" class="lfr-curl-toggle"> 跟手卷页</label><label><input type="checkbox" class="lfr-paper-toggle"> 曲面卷页（实验）</label><label><input type="checkbox" class="lfr-penguin-toggle"> 显示弹幕</label><label><input type="checkbox" class="lfr-phone-toggle"> 显示手机聊天美化（短信、贴图、红包等）</label><button type="button" class="lfr-debug-toggle" data-action="toggle-debug" aria-pressed="false">Debug：关闭</button><label for="lfr-tags">清洗标签（每行一个标签名，不带尖括号）</label><textarea id="lfr-tags" spellcheck="false"></textarea><div class="lfr-settings-actions"><button data-action="save-settings">保存并重新排版</button><button data-action="cancel-settings">取消</button></div></div><div class="lfr-pages"><article class="lfr-page" data-page="left"></article><article class="lfr-page" data-page="right"></article><span class="lfr-num lfr-num-left"></span><span class="lfr-num lfr-num-right"></span><div class="lfr-notice" aria-live="polite"></div></div></section>`;
     document.body.append(root);
     state.root = root;
     cssFont();
@@ -1185,38 +1185,27 @@
       Object.assign(g,{layer,stationary,front,back,shadow,sheen,windows,span});
     }
     layer.setAttribute('aria-hidden','true');
-    const {w,h}=g;
+    // One clock for the entire fold. Never restart a CSS transition on
+    // individual layers: the clipping and inverse transforms must agree.
     g.drawP=g.p;
     g.drawTilt=g.slant;
-    if(!g.gpu){
-      // Establish a flat starting pose once, even if the first event already
-      // spans a long distance. Subsequent input only writes transform targets.
-      drawCurl(g,0,g.slant);
-      void layer.offsetWidth;
-      g.parts=[...g.windows,g.front,g.stationary,g.back,g.shadow,g.sheen];
-      g.sampleAt=performance.now();
-      layer.classList.add('lfr-tracking');
-      drawCurl(g,g.p,g.slant);
-      return;
-    }
-    g.lastPaint=performance.now();
+    g.sampleAt=performance.now();
     drawCurl(g,g.p,g.slant);
     g.follow=now=>{
       g.frame=0;
       if(state.curl!==g)return;
-      // Smooth the displayed pose only. A late frame may not consume
-      // the entire displacement, even when several inputs arrive together.
-      const dt=Math.max(1,Math.min(32,now-g.lastPaint));
-      g.lastPaint=now;
-      const dp=g.p-g.drawP,da=g.slant-g.drawTilt;
-      const speed=Math.abs(dp)*w/dt;
-      g.drawP+=dp*(-Math.expm1(-dt/(10+10/(1+speed*3))));
-      g.drawTilt+=da*(-Math.expm1(-dt/22));
-      const moving=Math.abs(g.drawP-g.p)*w+Math.abs(g.drawTilt-g.slant)*h>.15;
-      if(!moving){g.drawP=g.p;g.drawTilt=g.slant;}
+      g.paintedAt=performance.now();
+      const t=Math.max(0,Math.min(1,(g.paintedAt-g.sampleAt)/g.duration));
+      const f=t*(1.25-.25*t);
+      g.drawP=g.fromP+(g.p-g.fromP)*f;
+      g.drawTilt=g.fromTilt+(g.slant-g.fromTilt)*f;
       drawCurl(g,g.drawP,g.drawTilt);
-      if(moving)g.frame=requestAnimationFrame(g.follow);
+      if(t<1)g.frame=requestAnimationFrame(g.follow);
     };
+  }
+
+  function matrix(el,a,b,c,d,x,y){
+    el.style.transform='matrix('+a+','+b+','+c+','+d+','+x+','+y+')';
   }
 
   function drawCurl(g,p,slant) {
@@ -1238,24 +1227,20 @@
       g.gpu.draw(nx,ny,k,Math.min(23,.052*w)*lift);
       return;
     }
-    // Use identical transform lists throughout the gesture. Parent and child
-    // translations / rotations cancel at every interpolated pose. Explicit
-    // angles avoid a 360-degree wrap as the crease crosses vertical.
-    const ax=outer-d*center,ay=h/2;
-    const angle=(d>0?Math.PI:0)-d*Math.atan(tilt);
-    const T=(x,y)=>'translate3d('+x+'px,'+y+'px,0) ';
-    const R=a=>'rotate('+a+'rad) ';
-    const mirror='scaleX(-1) ';
-    const axis=T(ax,ay)+R(angle)+T(0,-span);
-    windows[0].style.transform=axis+mirror;
-    windows[1].style.transform=axis;
-    const flat=T(0,span)+R(-angle)+T(offset-ax,-ay);
-    stationary.style.transform=mirror+flat;
-    front.style.transform=flat;
-    back.style.transform=T(0,span)+mirror+R(-angle)+T(base-ax,-ay)+mirror;
-    const light=R(angle)+T(0,-span)+'scaleX('+(.08+.74*lift)+')';
-    shadow.style.transform=T(ax-offset,ay)+light+mirror;
-    sheen.style.transform=mirror+T(ax-base,ay)+light+mirror;
+    // n is the inward normal, t=(-ny,nx) runs along the crease.
+    const q=-ny*(offset+w/2)+nx*h/2-span;
+    const x=nx*k-ny*q,y=ny*k+nx*q;
+    matrix(windows[0],-nx,-ny,-ny,nx,x,y);
+    matrix(windows[1],nx,ny,-ny,nx,x,y);
+    const u=nx*offset-k,v=-ny*offset-q;
+    matrix(stationary,-nx,-ny,-ny,nx,-u,v);
+    matrix(front,nx,-ny,ny,nx,u,v);
+    // Reflect the verso across the moving fold, including its print direction.
+    const c=k-nx*base,b=-ny*base-q;
+    matrix(back,nx,ny,-ny,nx,c,b);
+    const scale=.1+.9*lift;
+    matrix(shadow,-nx*scale,-ny*scale,-ny,nx,x-offset,y);
+    matrix(sheen,nx*scale,-ny*scale,ny,nx,-nx*c-ny*b,ny*c-nx*b);
   }
 
   function tapSpread(pages,clientX) {
@@ -1339,23 +1324,19 @@
         if(!g.layer)g.blocked=true;
         return; // startCurl already drew the initial frame.
       }
-      if(!g.gpu){
-        // Match the handoff to the actual sample cadence. Use a short
-        // transition on dense input and bridge longer delivery gaps.
-        const now=performance.now(),delta=now-g.sampleAt;
-        g.sampleAt=now;
-        if(delta>=5 && e.type==='pointermove'){
-          const gap=Math.min(120,delta);
-          g.period=g.period===undefined?gap:Math.max(gap,.72*g.period+.28*gap);
-          const duration=Math.round(Math.min(144,Math.max(36,1.14*g.period+9))/4)*4;
-          if(g.duration!==duration){
-            g.duration=duration;
-            for(const el of g.parts)el.style.transitionDuration=duration+'ms';
-          }
-        }
-        g.drawP=g.p;g.drawTilt=g.slant;
-        drawCurl(g,g.p,g.slant);
-      }else if(!g.frame)g.frame=requestAnimationFrame(g.follow);
+      if(e.type==='pointerup')return;
+      const now=performance.now(),gap=now-(g.inputAt||g.sampleAt);
+      g.inputAt=now;
+      if(gap>=5 && gap<150){
+        g.period=g.period===undefined?gap:.65*g.period+.35*gap;
+      }else if(gap>=150)g.period=undefined;
+      // Retarget from the pose actually painted. A stopped pointer has
+      // a finite final pose and reversal never carries spring momentum.
+      g.fromP=g.drawP;
+      g.fromTilt=g.drawTilt;
+      g.duration=Math.min(100,Math.max(28,(g.period||22)*1.15+6));
+      g.sampleAt=g.frame?(g.paintedAt??g.sampleAt):now;
+      if(!g.frame)g.frame=requestAnimationFrame(g.follow);
     }
     pages.addEventListener('pointermove',move);
     pages.addEventListener('pointerup',e=>{
@@ -1389,18 +1370,6 @@
       };
       const from=g.drawP, target=done?1:0, angle=g.drawTilt, start=performance.now();
       const duration=125+145*Math.abs(target-from)+35*Math.abs(angle);
-      if(!g.gpu){
-        const finish=state.finishFlip;
-        for(const el of g.parts)el.style.transitionDuration=duration+'ms';
-        g.layer.classList.add('lfr-settling');
-        const axis=g.windows[1];
-        axis.addEventListener('transitionend',event=>{
-          if(event.target===axis&&event.propertyName==='transform')finish();
-        });
-        drawCurl(g,target,0);
-        state.flipTimer=setTimeout(finish,duration+60);
-        return;
-      }
       const settle=now=>{
         if(state.curl!==g)return;
         const t=clamp((now-start)/duration), f=t*(1+t-t*t);

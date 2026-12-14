@@ -550,10 +550,8 @@
 #lfr-root .lfr-curved-paper {display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #lfr-root .lfr-bake {position:absolute;inset:0;visibility:hidden}
 #lfr-root .lfr-bake > .lfr-page {position:absolute;left:0;top:0;width:50%;height:100%;transform:none}
-/* v0.4.6: let the compositor fill gaps between pointer samples. */
-#lfr-root .lfr-curl.lfr-tracking :is(.lfr-fold-window,.lfr-fold-window > .lfr-page,.lfr-curl-shadow,.lfr-curl-sheen) {
-  transition:transform 60ms cubic-bezier(.30,.37,.67,.83);
-}
-#lfr-root .lfr-curl.lfr-settling :is(.lfr-fold-window,.lfr-fold-window > .lfr-page,.lfr-curl-shadow,.lfr-curl-sheen) {
-  transition-timing-function:cubic-bezier(.18,.51,.39,1);
+/* All moving layers are driven by a single sampled pose. */
+#lfr-root .lfr-curl :is(.lfr-fold-window,.lfr-fold-window > .lfr-page,.lfr-curl-shadow,.lfr-curl-sheen){
+  transition:none!important;
+  animation:none!important;
 }
