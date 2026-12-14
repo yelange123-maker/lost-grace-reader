@@ -523,3 +523,7 @@
 #lfr-root .lfr-curl .lfr-flip-stationary {z-index:auto}
 #lfr-root[data-lfr-debug="sheet"] .lfr-curl :is(.lfr-curl-front,.lfr-curl-back,.lfr-curl-shadow) {visibility:hidden}
 #lfr-root[data-lfr-debug="opaque"] .lfr-curl-front {background:#17191c}
+/* Let angled pulls on text reach the reader, while keeping pinch zoom. */
+@media (orientation:landscape) and (pointer:coarse) and (prefers-reduced-motion:no-preference){
+  #lfr-root .lfr-pages.lfr-drag-pages{touch-action:pinch-zoom}
+}

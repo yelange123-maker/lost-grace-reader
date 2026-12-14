@@ -797,7 +797,7 @@
   }
   function buildOverlay() {
     const root = document.createElement('div'); root.id = 'lfr-root';
-    root.innerHTML = `<div class="lfr-backdrop"></div><section class="lfr-book" role="dialog" aria-modal="true" aria-label="小鱼阅读器"><div class="lfr-tools"><span class="lfr-title">小鱼阅读器 · v0.4.0</span><button data-action="smaller" title="缩小字号">A−</button><button data-action="larger" title="放大字号">A+</button><button data-action="close" title="退出阅读模式">退出 ✕</button><button data-action="settings" title="阅读设置">⚙</button></div><div class="lfr-settings" hidden><label><input type="checkbox" class="lfr-align-toggle" checked> 对齐酒馆聊天区域</label><label><input type="checkbox" class="lfr-curl-toggle"> 跟手卷页</label><label><input type="checkbox" class="lfr-penguin-toggle"> 显示弹幕</label><label><input type="checkbox" class="lfr-phone-toggle"> 显示手机聊天美化（短信、贴图、红包等）</label><button type="button" class="lfr-debug-toggle" data-action="toggle-debug" aria-pressed="false">Debug：关闭</button><label for="lfr-tags">清洗标签（每行一个标签名，不带尖括号）</label><textarea id="lfr-tags" spellcheck="false"></textarea><div class="lfr-settings-actions"><button data-action="save-settings">保存并重新排版</button><button data-action="cancel-settings">取消</button></div></div><div class="lfr-pages"><article class="lfr-page" data-page="left"></article><article class="lfr-page" data-page="right"></article><span class="lfr-num lfr-num-left"></span><span class="lfr-num lfr-num-right"></span><div class="lfr-notice" aria-live="polite"></div></div></section>`;
+    root.innerHTML = `<div class="lfr-backdrop"></div><section class="lfr-book" role="dialog" aria-modal="true" aria-label="小鱼阅读器"><div class="lfr-tools"><span class="lfr-title">小鱼阅读器 · v0.4.1</span><button data-action="smaller" title="缩小字号">A−</button><button data-action="larger" title="放大字号">A+</button><button data-action="close" title="退出阅读模式">退出 ✕</button><button data-action="settings" title="阅读设置">⚙</button></div><div class="lfr-settings" hidden><label><input type="checkbox" class="lfr-align-toggle" checked> 对齐酒馆聊天区域</label><label><input type="checkbox" class="lfr-curl-toggle"> 跟手卷页</label><label><input type="checkbox" class="lfr-penguin-toggle"> 显示弹幕</label><label><input type="checkbox" class="lfr-phone-toggle"> 显示手机聊天美化（短信、贴图、红包等）</label><button type="button" class="lfr-debug-toggle" data-action="toggle-debug" aria-pressed="false">Debug：关闭</button><label for="lfr-tags">清洗标签（每行一个标签名，不带尖括号）</label><textarea id="lfr-tags" spellcheck="false"></textarea><div class="lfr-settings-actions"><button data-action="save-settings">保存并重新排版</button><button data-action="cancel-settings">取消</button></div></div><div class="lfr-pages"><article class="lfr-page" data-page="left"></article><article class="lfr-page" data-page="right"></article><span class="lfr-num lfr-num-left"></span><span class="lfr-num lfr-num-right"></span><div class="lfr-notice" aria-live="polite"></div></div></section>`;
     document.body.append(root);
     state.root = root;
     cssFont();
@@ -849,6 +849,7 @@
       if (action === 'save-settings') {
         const panel = $('.lfr-settings', root);
         state.softCurl = $('.lfr-curl-toggle', panel).checked;
+        $('.lfr-pages', root).classList.toggle('lfr-drag-pages', state.softCurl);
         state.align = $('.lfr-align-toggle', panel).checked;
         state.showPenguin = $('.lfr-penguin-toggle', panel).checked;
         state.showPhone = $('.lfr-phone-toggle', panel).checked;
@@ -1037,6 +1038,11 @@
   }
 
   function bindCurl(pages) {
+    pages.classList.toggle('lfr-drag-pages',state.softCurl);
+    const selected=()=>{
+      const sel=window.getSelection();
+      return sel && !sel.isCollapsed && pages.contains(sel.anchorNode);
+    };
     let pending=null;
     const clamp=x=>Math.max(0,Math.min(1,x));
     const abort=()=>{
@@ -1049,11 +1055,11 @@
     pages.addEventListener('pointerdown',e=>{
       if(!e.isPrimary){abort();return;}
       if(e.button!==0||state.turning||state.timer||!$('.lfr-settings',state.root).hidden||
-        e.target.closest('a,button,input,textarea,select,video,audio,[contenteditable]')||
-        window.getSelection()?.toString())return;
+        e.target.closest('a[href],button,input,textarea,select,video,audio')||
+        e.target.isContentEditable||selected())return;
       const r=pages.getBoundingClientRect();
       pending={id:e.pointerId,x:e.clientX,y:e.clientY,y0:e.clientY-r.top,w:r.width/2,h:r.height,
-        last:e.clientX,time:e.timeStamp,v:0,p:0,dy:0};
+        localX:e.clientX-r.left,time:e.timeStamp,p:0,dy:0};
       state.swiped=0;
     });
     function move(e) {
@@ -1061,30 +1067,30 @@
       if(!g||g.id!==e.pointerId)return;
       const dx=e.clientX-g.x,dy=e.clientY-g.y;
       if(!g.d){
-        if(Math.hypot(dx,dy)<9)return;
-        if(Math.abs(dx)<Math.abs(dy)*1.2||window.getSelection()?.toString()||state.turning||state.timer){
-          pending=null;return;
+        const ax=Math.abs(dx),ay=Math.abs(dy);
+        if(ay>=12 && ay>ax*1.6){
+          state.swiped=Date.now();pending=null;return;
         }
+        if(ax<8 || ax<ay)return;
+        if(selected()||state.turning||state.timer){pending=null;return;}
         g.d=dx<0?1:-1;
         state.swiped=Date.now();
         try{pages.setPointerCapture(g.id);}catch{}
         g.simple=!state.softCurl||matchMedia('(prefers-reduced-motion: reduce)').matches||
           getComputedStyle($('[data-page="right"]',pages)).display==='none';
-      }
-      const dt=e.timeStamp-g.time;
-      if(dt>0 && (e.clientX!==g.last || dt>85)){
-        const v=g.d*(g.last-e.clientX)/dt;
-        g.v=dt>85?v:g.v*.35+v*.65;
-        g.last=e.clientX;g.time=e.timeStamp;
+        // At the outer edge, half a turn brings the fingertip to the spine.
+        // Keep a minimum pull of half a leaf even when starting near the spine.
+        g.travel=2*Math.max(g.w/2,g.d*(g.localX-g.w));
       }
       g.dy=dy;
       g.distance=-dx*g.d;
-      g.p=clamp(g.distance/(2*g.w));
+      g.p=clamp(g.distance/g.travel);
       if(g.simple||g.blocked)return;
       if(!g.layer){
         if(state.turning||state.timer){pending=null;return;}
         turn(g.d,g);
-        if(!g.layer){g.blocked=true;return;}
+        if(!g.layer)g.blocked=true;
+        return; // startCurl already drew the initial frame.
       }
       if(!g.frame)g.frame=requestAnimationFrame(()=>{
         g.frame=0;
@@ -1100,7 +1106,7 @@
       if(!g.d){
         // Mobile browsers may suppress the first synthetic click after a swipe.
         if(e.pointerType==='touch' && e.timeStamp-g.time<400 &&
-          Math.hypot(e.clientX-g.x,e.clientY-g.y)<9 && !window.getSelection()?.toString()){
+          Math.hypot(e.clientX-g.x,e.clientY-g.y)<9 && !selected()){
           state.swiped=Date.now();
           tapSpread(pages,e.clientX);
         }
@@ -1110,7 +1116,7 @@
       if(g.simple){if(g.distance>65)turn(g.d);return;}
       if(state.curl!==g)return;
       cancelAnimationFrame(g.frame);
-      const done=g.distance>24 && (g.v>.5 || (g.v>-.42 && g.p>=.32));
+      const done=g.p>.5;
       const from=g.p, target=done?1:0, y=g.dy, start=performance.now();
       const duration=140+240*Math.abs(target-from);
       const settle=now=>{
