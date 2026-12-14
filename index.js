@@ -20,6 +20,8 @@
   try {
     const saved = JSON.parse(localStorage.getItem(settingKey) || '{}');
     if (Array.isArray(saved.excludedTags)) state.excludedTags = saved.excludedTags.filter(x => typeof x === 'string' && /^[\w-]+$/.test(x)).slice(0, 80);
+    if (typeof saved.curvedPaperV2 === 'boolean') state.curvedPaper = saved.curvedPaperV2;
+    if (typeof saved.softCurl === 'boolean') state.softCurl = saved.softCurl;
     if (typeof saved.align === 'boolean') state.align = saved.align;
     if (typeof saved.showPenguin === 'boolean') state.showPenguin = saved.showPenguin;
     // v0.3.64: migrate old combined toggle to phone-card toggle on first load.
@@ -27,7 +29,7 @@
     else if (typeof saved.showPenguin === 'boolean') state.showPhone = saved.showPenguin;
   } catch (_) {}
   function saveSettings() {
-    try { localStorage.setItem(settingKey, JSON.stringify({ excludedTags: state.excludedTags, align: state.align, showPenguin: state.showPenguin, showPhone: state.showPhone })); } catch (_) {}
+    try { localStorage.setItem(settingKey, JSON.stringify({ softCurl: state.softCurl, curvedPaperV2: state.curvedPaper, excludedTags: state.excludedTags, align: state.align, showPenguin: state.showPenguin, showPhone: state.showPhone })); } catch (_) {}
   }
   function alignBook() {
     if (!state.root) return;
@@ -797,7 +799,7 @@
   }
   function buildOverlay() {
     const root = document.createElement('div'); root.id = 'lfr-root';
-    root.innerHTML = `<div class="lfr-backdrop"></div><section class="lfr-book" role="dialog" aria-modal="true" aria-label="小鱼阅读器"><div class="lfr-tools"><span class="lfr-title">小鱼阅读器 · v0.5.3</span><button data-action="smaller" title="缩小字号">A−</button><button data-action="larger" title="放大字号">A+</button><button data-action="close" title="退出阅读模式">退出 ✕</button><button data-action="settings" title="阅读设置">⚙</button></div><div class="lfr-settings" hidden><label><input type="checkbox" class="lfr-align-toggle" checked> 对齐酒馆聊天区域</label><label><input type="checkbox" class="lfr-penguin-toggle"> 显示弹幕</label><label><input type="checkbox" class="lfr-phone-toggle"> 显示手机聊天美化（短信、贴图、红包等）</label><button type="button" class="lfr-debug-toggle" data-action="toggle-debug" aria-pressed="false">Debug：关闭</button><details class="lfr-speed" hidden><summary>翻页诊断</summary><div class="lfr-report"></div></details><label for="lfr-tags">清洗标签（每行一个标签名，不带尖括号）</label><textarea id="lfr-tags" spellcheck="false"></textarea><div class="lfr-settings-actions"><button data-action="save-settings">保存并重新排版</button><button data-action="cancel-settings">取消</button></div></div><div class="lfr-pages"><article class="lfr-page" data-page="left"></article><article class="lfr-page" data-page="right"></article><span class="lfr-num lfr-num-left"></span><span class="lfr-num lfr-num-right"></span><div class="lfr-notice" aria-live="polite"></div></div></section>`;
+    root.innerHTML = `<div class="lfr-backdrop"></div><section class="lfr-book" role="dialog" aria-modal="true" aria-label="小鱼阅读器"><div class="lfr-tools"><span class="lfr-title">小鱼阅读器 · v0.5.1</span><button data-action="smaller" title="缩小字号">A−</button><button data-action="larger" title="放大字号">A+</button><button data-action="close" title="退出阅读模式">退出 ✕</button><button data-action="settings" title="阅读设置">⚙</button></div><div class="lfr-settings" hidden><label><input type="checkbox" class="lfr-align-toggle" checked> 对齐酒馆聊天区域</label><label><input type="checkbox" class="lfr-curl-toggle"> 跟手卷页</label><label><input type="checkbox" class="lfr-paper-toggle"> 曲面卷页（实验）</label><label><input type="checkbox" class="lfr-penguin-toggle"> 显示弹幕</label><label><input type="checkbox" class="lfr-phone-toggle"> 显示手机聊天美化（短信、贴图、红包等）</label><details class="lfr-speed"><summary>翻页诊断</summary><div class="lfr-report"></div><button type="button" data-action="compare-motion">对比 v0.5.0</button><button type="button" data-action="motion-mode">本次改用逐帧模式</button></details><button type="button" class="lfr-debug-toggle" data-action="toggle-debug" aria-pressed="false">Debug：关闭</button><label for="lfr-tags">清洗标签（每行一个标签名，不带尖括号）</label><textarea id="lfr-tags" spellcheck="false"></textarea><div class="lfr-settings-actions"><button data-action="save-settings">保存并重新排版</button><button data-action="cancel-settings">取消</button></div></div><div class="lfr-pages"><article class="lfr-page" data-page="left"></article><article class="lfr-page" data-page="right"></article><span class="lfr-num lfr-num-left"></span><span class="lfr-num lfr-num-right"></span><div class="lfr-notice" aria-live="polite"></div></div></section>`;
     document.body.append(root);
     state.root = root;
     cssFont();
@@ -819,12 +821,21 @@
     root.addEventListener('click', e => {
       const action = e.target.closest('[data-action]')?.dataset.action;
       if (action === 'close') return closeReader();
+      if(action==='compare-motion'||action==='motion-mode'){
+        if(action==='compare-motion'){
+          state.classicPath=!state.classicPath;
+          state.frameOnly=false;
+        }else{
+          state.frameOnly=!state.frameOnly;
+          state.classicPath=false;
+        }
+        $('.lfr-settings',root).hidden=true;
+        root.classList.remove('lfr-show-tools');
+        return;
+      }
       if (action === 'toggle-debug') {
         const enabled = root.classList.toggle('lfr-debug-enabled');
         debug.hidden = !enabled;
-        const speed=$('.lfr-speed',root);
-        speed.hidden=!enabled;
-        speed.open=enabled;
         if (!enabled) {
           modeIndex = 0;
           root.dataset.lfrDebug = 'all';
@@ -839,7 +850,18 @@
         const panel = $('.lfr-settings', root);
         panel.hidden = !panel.hidden;
         if (!panel.hidden) {
+          const mode=$('[data-action="motion-mode"]',panel);
+          mode.hidden=state.curvedPaper||!state.softCurl||!window.KeyframeEffect;
+          const compare=$('[data-action="compare-motion"]',panel);
+          compare.hidden=mode.hidden;
+          compare.textContent=state.classicPath?'恢复 v0.5.1':'对比 v0.5.0';
+          mode.textContent=state.frameOnly?'恢复同步补间':'本次改用逐帧模式';
           $('.lfr-report',panel).textContent=state.turnReport||'请先连续拖动纸页约一秒再松手。';
+          $('.lfr-curl-toggle', panel).checked = state.softCurl;
+          const paper=$('.lfr-paper-toggle',panel);
+          paper.checked=state.curvedPaper;
+          paper.disabled=!state.softCurl;
+          $('.lfr-curl-toggle',panel).onchange=e=>{paper.disabled=!e.target.checked;};
           $('.lfr-align-toggle', panel).checked = state.align;
           $('.lfr-penguin-toggle', panel).checked = state.showPenguin;
           $('.lfr-phone-toggle', panel).checked = state.showPhone;
@@ -851,6 +873,22 @@
       if (action === 'cancel-settings') { $('.lfr-settings', root).hidden = true; return; }
       if (action === 'save-settings') {
         const panel = $('.lfr-settings', root);
+        const nextPaper=$('.lfr-paper-toggle',panel).checked;
+        const paperOnly=nextPaper!==state.curvedPaper &&
+          state.softCurl===$('.lfr-curl-toggle',panel).checked &&
+          state.align===$('.lfr-align-toggle',panel).checked &&
+          state.showPenguin===$('.lfr-penguin-toggle',panel).checked &&
+          state.showPhone===$('.lfr-phone-toggle',panel).checked &&
+          $('#lfr-tags',panel).value===state.excludedTags.join('\n');
+        state.curvedPaper=nextPaper;
+        if(paperOnly){
+          saveSettings();panel.hidden=true;
+          if(!state.curvedPaper)curlGPU?.clear();
+          warmPaper();
+          return;
+        }
+        state.softCurl = $('.lfr-curl-toggle', panel).checked;
+        $('.lfr-pages', root).classList.toggle('lfr-drag-pages', state.softCurl);
         state.align = $('.lfr-align-toggle', panel).checked;
         state.showPenguin = $('.lfr-penguin-toggle', panel).checked;
         state.showPhone = $('.lfr-phone-toggle', panel).checked;
