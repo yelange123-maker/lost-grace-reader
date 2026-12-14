@@ -786,6 +786,7 @@
     return mes.classList.contains('is_ai') || mes.getAttribute('is_user') === 'false';
   }
   function addLaunchButtons() {
+    if(state.turning)return;
     document.querySelectorAll('#chat .mes').forEach(mes => {
       if (!isAI(mes) || mes.querySelector('.lfr-launch') || !getMessageText(mes)) return;
       const anchor = $('.mes_buttons', mes) || $('.mes_text', mes) || mes;
@@ -798,7 +799,7 @@
   }
   function buildOverlay() {
     const root = document.createElement('div'); root.id = 'lfr-root';
-    root.innerHTML = `<div class="lfr-backdrop"></div><section class="lfr-book" role="dialog" aria-modal="true" aria-label="小鱼阅读器"><div class="lfr-tools"><span class="lfr-title">小鱼阅读器 · v0.4.7</span><button data-action="smaller" title="缩小字号">A−</button><button data-action="larger" title="放大字号">A+</button><button data-action="close" title="退出阅读模式">退出 ✕</button><button data-action="settings" title="阅读设置">⚙</button></div><div class="lfr-settings" hidden><label><input type="checkbox" class="lfr-align-toggle" checked> 对齐酒馆聊天区域</label><label><input type="checkbox" class="lfr-curl-toggle"> 跟手卷页</label><label><input type="checkbox" class="lfr-paper-toggle"> 曲面卷页（实验）</label><label><input type="checkbox" class="lfr-penguin-toggle"> 显示弹幕</label><label><input type="checkbox" class="lfr-phone-toggle"> 显示手机聊天美化（短信、贴图、红包等）</label><button type="button" class="lfr-debug-toggle" data-action="toggle-debug" aria-pressed="false">Debug：关闭</button><label for="lfr-tags">清洗标签（每行一个标签名，不带尖括号）</label><textarea id="lfr-tags" spellcheck="false"></textarea><div class="lfr-settings-actions"><button data-action="save-settings">保存并重新排版</button><button data-action="cancel-settings">取消</button></div></div><div class="lfr-pages"><article class="lfr-page" data-page="left"></article><article class="lfr-page" data-page="right"></article><span class="lfr-num lfr-num-left"></span><span class="lfr-num lfr-num-right"></span><div class="lfr-notice" aria-live="polite"></div></div></section>`;
+    root.innerHTML = `<div class="lfr-backdrop"></div><section class="lfr-book" role="dialog" aria-modal="true" aria-label="小鱼阅读器"><div class="lfr-tools"><span class="lfr-title">小鱼阅读器 · v0.4.8</span><button data-action="smaller" title="缩小字号">A−</button><button data-action="larger" title="放大字号">A+</button><button data-action="close" title="退出阅读模式">退出 ✕</button><button data-action="settings" title="阅读设置">⚙</button></div><div class="lfr-settings" hidden><label><input type="checkbox" class="lfr-align-toggle" checked> 对齐酒馆聊天区域</label><label><input type="checkbox" class="lfr-curl-toggle"> 跟手卷页</label><label><input type="checkbox" class="lfr-paper-toggle"> 曲面卷页（实验）</label><label><input type="checkbox" class="lfr-penguin-toggle"> 显示弹幕</label><label><input type="checkbox" class="lfr-phone-toggle"> 显示手机聊天美化（短信、贴图、红包等）</label><details class="lfr-speed"><summary>翻页诊断</summary><div class="lfr-report"></div></details><button type="button" class="lfr-debug-toggle" data-action="toggle-debug" aria-pressed="false">Debug：关闭</button><label for="lfr-tags">清洗标签（每行一个标签名，不带尖括号）</label><textarea id="lfr-tags" spellcheck="false"></textarea><div class="lfr-settings-actions"><button data-action="save-settings">保存并重新排版</button><button data-action="cancel-settings">取消</button></div></div><div class="lfr-pages"><article class="lfr-page" data-page="left"></article><article class="lfr-page" data-page="right"></article><span class="lfr-num lfr-num-left"></span><span class="lfr-num lfr-num-right"></span><div class="lfr-notice" aria-live="polite"></div></div></section>`;
     document.body.append(root);
     state.root = root;
     cssFont();
@@ -837,6 +838,7 @@
         const panel = $('.lfr-settings', root);
         panel.hidden = !panel.hidden;
         if (!panel.hidden) {
+          $('.lfr-report',panel).textContent=state.turnReport||'请先连续拖动纸页约一秒再松手。';
           $('.lfr-curl-toggle', panel).checked = state.softCurl;
           const paper=$('.lfr-paper-toggle',panel);
           paper.checked=state.curvedPaper;
@@ -1152,6 +1154,56 @@
     state.root.classList.add('lfr-flipping',g.d>0?'lfr-flip-forward-active':'lfr-flip-backward-active');
     startCurl(g,layer,stationary,front,back);
   }
+  // The moving wrappers live in a shadow tree. Text stays in named slots
+  // so theme fonts and rich styles still apply. Updating seven transforms
+  // no longer produces seven style mutations for document-wide observers.
+  function mountMotion(g,layer,stationary,front,back){
+    const root=layer.attachShadow({mode:'open'});
+    const span=Math.ceil(Math.hypot(g.w,g.h))+2;
+    layer.replaceChildren(stationary,front,back);
+    const box=(parent,width,height)=>{
+      const el=document.createElement('div');
+      el.style.cssText='position:absolute;left:0;top:0;overflow:hidden;transform-origin:0 0;will-change:transform;pointer-events:none;width:'+width+'px;height:'+height+'px';
+      parent.append(el);
+      return el;
+    };
+    const windows=[box(root,span,2*span),box(root,span,2*span)];
+    const surfaces=[stationary,front,back].map((page,i)=>{
+      const el=box(windows[i?1:0],g.w,g.h);
+      const slot=document.createElement('slot');
+      slot.name=page.slot='page'+i;
+      Object.assign(page.style,{left:'0',right:'auto',width:'100%',height:'100%',transform:'none',willChange:'auto'});
+      el.append(slot);
+      return el;
+    });
+    const shadow=box(surfaces[0],90,2*span),sheen=box(surfaces[2],68,2*span);
+    shadow.style.background='linear-gradient(90deg,#000a,#0004 30%,transparent)';
+    sheen.style.background='linear-gradient(90deg,#000b,#ffffff30 8%,#ffffff12 24%,#0003 58%,transparent)';
+    shadow.style.zIndex=sheen.style.zIndex='3';
+    Object.assign(g,{windows,span,stationary:surfaces[0],front:surfaces[1],back:surfaces[2],shadow,sheen,isolated:true});
+  }
+
+  function recordTurn(g){
+    const stats=g.stats;
+    if(!stats||!stats.gaps.length)return;
+    const describe=list=>{
+      if(!list.length)return '采样不足';
+      const sorted=list.slice().sort((a,b)=>a-b);
+      return '中位 '+Math.round(sorted[sorted.length>>1])+' ms，最长 '+Math.round(sorted[sorted.length-1])+' ms';
+    };
+    const lines=[
+      (g.gpu?'曲面':g.isolated?'独立图层':'普通图层')+' · 拖动 '+Math.round(performance.now()-stats.start)+' ms',
+      '触摸间隔　'+describe(stats.inputs),
+      '绘制回调　'+describe(stats.gaps),
+      '首帧准备　'+Math.round(stats.setup)+' ms　超过 50 ms 的回调间隔 '+stats.gaps.filter(t=>t>50).length+' 次'
+    ];
+    if(stats.gaps.length<8)lines.push('采样较少，建议连续拖动一秒。');
+    else if(stats.gaps.some(t=>t>50))lines.push('绘制回调存在长间隔。');
+    else if(stats.inputs.length&&stats.inputs.every(t=>t>40))lines.push('触摸更新较稀疏。');
+    else lines.push('回调间隔未超过 50 ms，实际显示仍可能掉帧。');
+    state.turnReport=lines.join('\n');
+  }
+
   function startCurl(g,layer,stationary,front,back) {
     layer.classList.add('lfr-curl');
     front.classList.remove('lfr-flip-face','lfr-flip-front');
@@ -1160,48 +1212,62 @@
     back.classList.add('lfr-curl-back');
     g.layer=layer;
     if(!preparePaper(g,layer,front,back,stationary)){
-      const span=Math.ceil(Math.hypot(g.w,g.h))+2;
-      const windows=[stationary,front].map(page=>{
-        const mask=document.createElement('div');
-        mask.className='lfr-fold-window';
-        mask.style.width=span+'px';
-        mask.style.height=2*span+'px';
-        Object.assign(page.style,{left:'0',right:'auto',width:g.w+'px',height:g.h+'px'});
-        mask.append(page);
-        return mask;
-      });
-      Object.assign(back.style,{width:g.w+'px',height:g.h+'px'});
-      windows[1].append(back);
-      const shade=(page,name)=>{
-        const el=document.createElement('div');
-        el.className=name;
-        el.style.height=2*span+'px';
-        page.append(el);
-        return el;
-      };
-      const shadow=shade(stationary,'lfr-curl-shadow');
-      const sheen=shade(back,'lfr-curl-sheen');
-      layer.replaceChildren(...windows);
-      Object.assign(g,{layer,stationary,front,back,shadow,sheen,windows,span});
+      if(layer.attachShadow)mountMotion(g,layer,stationary,front,back);
+      else {
+        const span=Math.ceil(Math.hypot(g.w,g.h))+2;
+        const windows=[stationary,front].map(page=>{
+          const mask=document.createElement('div');
+          mask.className='lfr-fold-window';
+          mask.style.width=span+'px';
+          mask.style.height=2*span+'px';
+          Object.assign(page.style,{left:'0',right:'auto',width:g.w+'px',height:g.h+'px'});
+          mask.append(page);
+          return mask;
+        });
+        Object.assign(back.style,{width:g.w+'px',height:g.h+'px'});
+        windows[1].append(back);
+        const shade=(page,name)=>{
+          const el=document.createElement('div');
+          el.className=name;
+          el.style.height=2*span+'px';
+          page.append(el);
+          return el;
+        };
+        const shadow=shade(stationary,'lfr-curl-shadow');
+        const sheen=shade(back,'lfr-curl-sheen');
+        layer.replaceChildren(...windows);
+        Object.assign(g,{layer,stationary,front,back,shadow,sheen,windows,span});
+      }
     }
     layer.setAttribute('aria-hidden','true');
     // One clock for the entire fold. Never restart a CSS transition on
     // individual layers: the clipping and inverse transforms must agree.
     g.drawP=g.p;
     g.drawTilt=g.slant;
-    g.sampleAt=performance.now();
     drawCurl(g,g.p,g.slant);
-    g.follow=now=>{
-      g.frame=0;
-      if(state.curl!==g)return;
-      g.paintedAt=performance.now();
-      const t=Math.max(0,Math.min(1,(g.paintedAt-g.sampleAt)/g.duration));
-      const f=t*(1.25-.25*t);
-      g.drawP=g.fromP+(g.p-g.fromP)*f;
-      g.drawTilt=g.fromTilt+(g.slant-g.fromTilt)*f;
-      drawCurl(g,g.drawP,g.drawTilt);
-      if(t<1)g.frame=requestAnimationFrame(g.follow);
+    const clock=performance.now();
+    g.stats={start:g.started,setup:clock-g.started,last:clock,input:g.started,inputs:[],gaps:[]};
+    g.paintedAt=clock;
+    g.follow=()=>{
+      if(state.curl!==g||g.released)return;
+      const now=performance.now(),stats=g.stats;
+      if(stats.gaps.length<1800)stats.gaps.push(now-stats.last);
+      stats.last=now;
+      // Integrate elapsed paint time, not the age of the newest input.
+      // The latest sample often arrives immediately before this callback.
+      const dt=Math.min(48,Math.max(1,now-g.paintedAt));
+      g.paintedAt=now;
+      const dp=g.p-g.drawP,da=g.slant-g.drawTilt;
+      const error=Math.abs(dp)*g.w+Math.abs(da)*g.h;
+      if(error>0){
+        const tau=Math.max(10,Math.min(38,.58*(g.period||17)));
+        const mix=error<.12?1:-Math.expm1(-dt/tau);
+        g.drawP+=dp*mix;g.drawTilt+=da*mix;
+        drawCurl(g,g.drawP,g.drawTilt);
+      }
+      g.frame=requestAnimationFrame(g.follow);
     };
+    g.frame=requestAnimationFrame(g.follow);
   }
 
   function matrix(el,a,b,c,d,x,y){
@@ -1320,23 +1386,17 @@
       if(g.simple||g.blocked)return;
       if(!g.layer){
         if(state.turning||state.timer){pending=null;return;}
+        g.started=performance.now();
         turn(g.d,g);
         if(!g.layer)g.blocked=true;
         return; // startCurl already drew the initial frame.
       }
       if(e.type==='pointerup')return;
-      const now=performance.now(),gap=now-(g.inputAt||g.sampleAt);
-      g.inputAt=now;
-      if(gap>=5 && gap<150){
-        g.period=g.period===undefined?gap:.65*g.period+.35*gap;
-      }else if(gap>=150)g.period=undefined;
-      // Retarget from the pose actually painted. A stopped pointer has
-      // a finite final pose and reversal never carries spring momentum.
-      g.fromP=g.drawP;
-      g.fromTilt=g.drawTilt;
-      g.duration=Math.min(100,Math.max(28,(g.period||22)*1.15+6));
-      g.sampleAt=g.frame?(g.paintedAt??g.sampleAt):now;
-      if(!g.frame)g.frame=requestAnimationFrame(g.follow);
+      const now=performance.now(),gap=now-g.stats.input;
+      g.stats.input=now;
+      if(gap>0&&g.stats.inputs.length<1800)g.stats.inputs.push(gap);
+      if(gap>=4&&gap<120)g.period=g.period===undefined?gap:.7*g.period+.3*gap;
+      else if(gap>=120)g.period=17;
     }
     pages.addEventListener('pointermove',move);
     pages.addEventListener('pointerup',e=>{
@@ -1357,7 +1417,9 @@
       state.swiped=Date.now();
       if(g.simple){if(g.distance>65)turn(g.d);return;}
       if(state.curl!==g)return;
+      g.released=true;
       cancelAnimationFrame(g.frame);
+      recordTurn(g);
       // Average speed includes any pause before release. A deliberate pull
       // back cancels the flick shortcut even if the initial motion was fast.
       const elapsed=Math.max(1,e.timeStamp-g.time);
@@ -1502,7 +1564,7 @@
     if(!text)return;
     if(!state.root)buildOverlay();
     clearFlip();stopStream();restoreSourceMessage();state.streamFrozen=[];state.streamSourceText='';
-    state.sourceMessage=mes;state.raw=text;state.streamText=text;state.richSource=richSnapshot(mes);state.spread=0;
+    state.turnReport=null;state.sourceMessage=mes;state.raw=text;state.streamText=text;state.richSource=richSnapshot(mes);state.spread=0;
     inheritAppearance(mes);
     state.root.hidden=false;state.root.classList.remove('lfr-show-tools');
     mes.classList.add('lfr-source-concealed');
